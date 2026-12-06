@@ -3,6 +3,8 @@ import { backendConfig } from './deployment.mjs';
 import { fail, readBody, readBytes } from './http.mjs';
 import { exportWorkbook, readWorkbook, workbookLimit } from './v5-excel.mjs';
 import { readCsv } from '../public/v5-csv.js';
+import { quizFields } from '../public/v5-fields.js';
+import { parseQuestionText } from './v5-question-text.mjs';
 
 const headers = {'cache-control':'private, no-store', 'x-content-type-options':'nosniff'};
 const json = value => Response.json(value, {headers});
@@ -48,38 +50,49 @@ export async function handleV5(request, path) {
   const db = dbFor(request, config);
   if (method === 'GET' && path === '/api/v5/board') {
     const query = new URL(request.url).searchParams;
-    return json(await db('v5_board', {
+    const board = await db('quiz_v5_board', {
       p_mode:query.get('mode') ?? 'home', p_before:query.get('before'),
       p_search:query.get('search'), p_thread:query.get('thread'), p_before_id:query.get('beforeId')
-    }));
+    });
+    // Older preview databases already protect the recipient. Also hide drafts and
+    // pending answers for the sender until the updated RPC is deployed.
+    const redact = thread => {
+      if (thread && thread.status !== 'answered' && thread.snapshot) {
+        delete thread.snapshot.answer;
+        delete thread.snapshot.explanation;
+      }
+    };
+    redact(board.draft);
+    board.threads.forEach(redact);
+    return json(board);
   }
   if (method === 'POST' && path === '/api/v5/interact') {
     const {action, args, requestId} = await readBody(request);
-    return json(await db('v5_interact', {p_action:action, p_args:args, p_request:requestId}));
+    return json(await db('quiz_v5_interact', {p_action:action, p_args:args, p_request:requestId}));
   }
   if (method === 'POST' && path === '/api/v5/edit') {
     const {id, version, action, content} = await readBody(request);
-    await db('v5_edit', {p_id:id ?? null, p_version:version ?? null, p_action:action, p_content:content ?? null});
+    await db('quiz_v5_edit', {p_id:id ?? null, p_version:version ?? null, p_action:action, p_content:content ?? null});
     return json({ok:true});
   }
   if (method === 'POST' && path === '/api/v5/catalog-status') {
     const {items, status} = await readBody(request);
-    await db('v5_catalog_status', {p_items:items, p_status:status});
+    await db('quiz_v5_catalog_status', {p_items:items, p_status:status});
     return json({ok:true});
   }
   if (method === 'GET' && path === '/api/v5/quiz/template') {
-    await db('v5_role', {require_admin:true});
+    await db('quiz_v5_role', {require_admin:true});
     return xlsx([], 'wenwen-quiz-template.xlsx');
   }
   if (method === 'GET' && ['/api/v5/quiz/catalog','/api/v5/quiz/export'].includes(path)) {
-    const rows = await db('v5_admin_catalog');
+    const rows = await db('quiz_v5_admin_catalog');
     if (path.endsWith('/catalog')) return json(rows);
     return xlsx(rows, 'wenwen-quiz-backup.xlsx');
   }
 
   if (method === 'POST' && ['/api/v5/quiz/preview','/api/v5/quiz/publish'].includes(path)) {
-    await db('v5_role', {require_admin:true});
-    const format = /\.(xlsx|csv)$/i.exec(request.headers.get('x-v5-filename') ?? '')?.[1].toLowerCase();
+    await db('quiz_v5_role', {require_admin:true});
+    const format = /\.(xlsx|csv|txt)$/i.exec(request.headers.get('x-v5-filename') ?? '')?.[1].toLowerCase();
     if (!format) fail(400, '請選擇 .xlsx 或 .csv 檔案。');
     const resolution = request.headers.get('x-v5-resolution') ?? 'skip';
     if (!['skip','overwrite'].includes(resolution)) fail(400, '請選擇重複外部編號的處理方式。');
@@ -90,18 +103,50 @@ export async function handleV5(request, path) {
     if (publishing && (request.headers.get('x-v5-preview') !== digest || !/^\d{1,15}$/.test(revision ?? ''))) {
       fail(409, '檔案或匯入選項已變更，請重新預覽。');
     }
-    const rows = format === 'csv' ? csvRows(bytes) : await readWorkbook(bytes);
-    const result = await db('v5_import', {p_rows:rows, p_publish:publishing, p_resolution:resolution,
+    const rows = defaultPublished(await readQuestions(bytes,format));
+    const result = await db('quiz_v5_import', {p_rows:rows, p_publish:publishing, p_resolution:resolution,
       p_revision:publishing ? Number(revision) : null, p_digest:digest});
     return json({...result, digest});
+  }
+  if (method === 'POST' && ['/api/v5/quiz/batch-preview','/api/v5/quiz/batch-import'].includes(path)) {
+    await db('quiz_v5_role', {require_admin:true});
+    const {rows, revision} = await readBody(request,workbookLimit);
+    const normalized = defaultPublished(batchRows(rows));
+    const digest = createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
+    const args = {p_rows:normalized,p_publish:false,p_resolution:'skip',p_revision:null,p_digest:digest};
+    const reviewed = await db('quiz_v5_import',args);
+    if (path.endsWith('batch-preview')) return json(reviewed);
+    if (!Number.isSafeInteger(revision) || revision !== reviewed.revision) fail(409,'題庫已更新，請重新預覽。');
+    if (reviewed.series_gap || reviewed.errors || reviewed.duplicates) return json({...reviewed, committed:false});
+    return json({...await db('quiz_v5_import',{...args,p_publish:true,p_revision:revision}),committed:true});
   }
   fail(404, '找不到 V5 路徑。');
 }
 
-function csvRows(bytes) {
+async function readQuestions(bytes, format) {
+  if (format === 'xlsx') return readWorkbook(bytes);
   try {
-    return readCsv(bytes);
+    return format === 'csv' ? readCsv(bytes) : parseQuestionText(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
   } catch (error) {
     fail(400,error.message);
   }
+}
+
+function defaultPublished(rows) {
+  return rows.map(row=>({...row,content:{...row.content,status:row.content.status || 'published'}}));
+}
+
+function batchRows(rows) {
+  if (!Array.isArray(rows) || rows.length > 500 ||
+      new Set(rows.map(row=>row?.row)).size !== rows.length) fail(400,'每次可匯入最多 500 筆，來源列號須唯一。');
+  return rows.map(row=>{
+    if (!Number.isSafeInteger(row?.row) || row.row < 1 || !row.content ||
+        typeof row.content !== 'object' || Array.isArray(row.content)) fail(400,'題目或列號格式無效。');
+    const content = Object.fromEntries(Object.keys(quizFields).map(key=>{
+      const value = row.content[key] ?? '';
+      if (typeof value !== 'string' && typeof value !== 'number') fail(400,`第 ${row.row} 列有不支援的欄位值。`);
+      return [key,value];
+    }));
+    return {row:row.row,content,...(typeof row.error === 'string' && row.error ? {error:row.error.slice(0,200)} : {})};
+  });
 }

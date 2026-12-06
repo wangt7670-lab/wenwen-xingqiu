@@ -26,7 +26,7 @@
             <div id="v5-inbox"></div>
           </section>
           <nav class="v5-overview" aria-label="主要模組">
-            <button type="button" class="category-card" data-screen="quiz"><span class="cat-icon" aria-hidden="true">💌</span><b>考考你</b><small id="v5-quiz-subtitle">自己出題、輪流作答</small></button>
+            <button type="button" class="category-card" data-screen="quiz"><span class="cat-icon" aria-hidden="true">💌</span><b>考考你</b><small id="v5-quiz-subtitle">隨機抽題、輪流作答</small></button>
             <button type="button" class="category-card" data-screen="performance"><span class="cat-icon" aria-hidden="true">🎙</span><b>請開始你的表演</b><small>故事、幽默、演講</small></button>
           </nav>
           <nav class="v5-tools" aria-label="紀錄">
@@ -45,18 +45,6 @@
           <button class="link-button" type="button" data-screen="home">← 首頁</button>
           <div class="section-heading"><h1 id="v5-module-title"></h1></div>
           <div id="v5-compose" class="feature-card"></div>
-          <section id="v5-local-bank" class="feature-card" aria-label="本機題庫匯入" hidden>
-            <h2>匯入本機題庫</h2>
-            <p>第一列請填「題目」。也可加入「參考答案」和「補充解釋」。每次最多 500 題，2 MiB。</p>
-            <a class="link-button" download="wenwen-quiz-template.csv" href="data:text/csv;charset=utf-8,%EF%BB%BF%E9%A1%8C%E7%9B%AE%2C%E5%8F%83%E8%80%83%E7%AD%94%E6%A1%88%2C%E8%A3%9C%E5%85%85%E8%A7%A3%E9%87%8B%0D%0A">下載 CSV 範本</a>
-            <form id="v5-local-import">
-              <label class="field">選擇 Excel 或 CSV<input type="file" accept=".xlsx,.csv" required></label>
-              <button type="submit" class="button subtle">預覽匯入</button>
-            </form>
-            <p id="v5-local-report" role="status"></p>
-            <div id="v5-local-preview"></div>
-            <button type="button" class="button primary" id="v5-local-confirm" hidden>確認匯入</button>
-          </section>
           <p><button class="button subtle" id="v5-admin-toggle" type="button" aria-controls="v5-admin" aria-expanded="false" hidden>管理題庫</button></p>
           <section id="v5-admin" class="feature-card" aria-label="題庫管理" hidden></section>
           <form id="v5-search" class="v5-tools" hidden>

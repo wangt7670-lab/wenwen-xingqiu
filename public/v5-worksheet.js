@@ -16,7 +16,7 @@ const attribute=(tag,name)=>tag.attributes[name]?.value;
 const headerAliases = {
   question:['問題','问题','题目'], answer:['答案','参考答案'],
   explanation:['解釋','解析','解释','补充解释'], series_id:['连续题组'],
-  sequence:['题组顺序'], status:['状态'], external_id:['外部编号']
+  sequence:['顺序','順序','题组顺序'], status:['状态'], external_id:['外部编号']
 };
 
 export function parseWorksheet(parts) {
@@ -77,7 +77,7 @@ function canonicalHeader(value) {
   return typeof value==='string' ? value.trim().normalize('NFKC').replace(/\s+/gu,'') : '';
 }
 
-export function worksheetRows(worksheet, {requireAnswer = true} = {}) {
+export function worksheetRows(worksheet) {
   const columns=new Map();
   for(const [index,cell] of worksheet.get(1)??[]) {
     const heading=canonicalHeader(cell);
@@ -87,7 +87,7 @@ export function worksheetRows(worksheet, {requireAnswer = true} = {}) {
     if(columns.has(key)) invalidWorksheet(`欄位重複。${fields[key]}`);
     columns.set(key,index);
   }
-  const missing=required.filter(key=>(requireAnswer || key !== 'answer') && !columns.has(key)).map(key=>fields[key]);
+  const missing=required.filter(key=>!columns.has(key)).map(key=>fields[key]);
   if(missing.length) invalidWorksheet(`缺少必填欄位。${missing.join('、')}`);
   const rows=[];
   for(const [number,row] of [...worksheet.entries()].sort(([a],[b])=>a-b)) {

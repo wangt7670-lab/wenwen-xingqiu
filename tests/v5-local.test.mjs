@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { importLocalQuestions, localBoard, localInteract, previewLocalQuestions } from '../public/v5-local.js';
-import { readCsv } from '../public/v5-csv.js';
+import { legacyLocalQuestions, localBoard, localInteract } from '../public/v5-local.js';
 
 test('a visitor can write, answer, reveal and save a question using browser storage', t => {
   const writes = new Map();
@@ -31,12 +30,10 @@ test('a visitor can write, answer, reveal and save a question using browser stor
   assert.equal(localBoard({mode:'quiz', search:'火星'}).threads[0].id, id);
   assert.ok([...writes.keys()].every(key => key === 'wenwen-v5-local-questions'));
 
-  const csv = '\uFEFF题目,参考答案,状态\r\n"星期一，吃什麼？","豆腐, 青菜",published\r\n待審,答案,draft\r\n';
-  const rows = readCsv(new TextEncoder().encode(csv), {requireAnswer:false});
-  assert.deepEqual(previewLocalQuestions(rows).questions.map(card => card.answer), ['豆腐, 青菜']);
-  assert.equal(previewLocalQuestions(rows).excluded, 1);
-  assert.equal(importLocalQuestions(rows), 1);
-  assert.equal(importLocalQuestions(rows), 0);
+  const legacy = JSON.stringify({round:1,questions:[{question:'星期一，吃什麼？',answer:'豆腐, 青菜'}]});
+  writes.set('wenwen-v5-local-catalog',legacy);
+  assert.equal(legacyLocalQuestions()[0].content.answer,'豆腐, 青菜');
+  assert.equal(writes.get('wenwen-v5-local-catalog'),legacy);
   const picked = localInteract('draw', {});
   assert.equal(board('quiz').drawCount, 0);
   assert.equal(board('quiz').threads.find(item => item.id === picked).snapshot.answer, undefined);

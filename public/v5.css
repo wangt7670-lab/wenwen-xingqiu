@@ -16,8 +16,12 @@
 #v5-app .link-button { min-height:44px; white-space:normal; }
 #v5-module .section-heading { margin-top:12px; }
 #v5-compose,#v5-admin { min-height:0; }
-#v5-local-bank { min-height:0; margin-top:12px; }
-#v5-compose > .v5-tools { margin:12px 0; }
+.v5-quiz-stats { display:flex; flex-wrap:wrap; gap:12px 30px; margin:0 0 16px; }
+.v5-quiz-stats dt { font-size:.9rem; color:#655f72; }
+.v5-quiz-stats dd { margin:2px 0 0; font-size:1.25rem; font-weight:800; }
+.v5-draw { min-height:44px; margin-right:8px; }
+.v5-import-row { border:1px solid var(--line); padding:10px; border-radius:10px; margin:8px 0; }
+.v5-import-row p { margin:5px 0; overflow-wrap:anywhere; }
 .v5-threads { display:grid; gap:12px; }
 .v5-thread,.v5-version { background:#fff; border:1px solid #ece9ed; border-radius:18px; padding:16px; overflow-wrap:anywhere; }
 .v5-thread summary { cursor:pointer; font-weight:850; }

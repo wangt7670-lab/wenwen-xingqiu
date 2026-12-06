@@ -35,9 +35,9 @@ export async function readBytes(request, limit) {
   return Buffer.concat(chunks, size);
 }
 
-export async function readBody(request) {
+export async function readBody(request, limit = 24000) {
   try {
-    const raw = await readBytes(request, 24000);
+    const raw = await readBytes(request, limit);
     const body = raw.length ? JSON.parse(raw.toString('utf8')) : {};
     if (!body || typeof body !== 'object' || Array.isArray(body)) fail(400, '請提交 JSON 物件。');
     return body;

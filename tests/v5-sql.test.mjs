@@ -39,6 +39,8 @@ test('V5 migration, fixed membership, private snapshots, series, imports, archiv
     values($1,'TESTROOM',$2,'仍保留的文件','txt',30,'ready')`,[randomUUID(),admin]);
   const legacyBefore = (await db.query('select * from public.quiz_rooms')).rows;
   await db.exec(await migration('migrations/20261206010000_v5_quiz.sql'));
+  await db.exec(await migration('migrations/20261206062039_quiz_catalog_review.sql'));
+  await db.exec(await migration('migrations/20261206063450_quiz_atomic_draw.sql'));
   assert.deepEqual((await db.query('select * from public.quiz_rooms')).rows,legacyBefore);
   assert.equal((await db.query('select title from public.quiz_documents')).rows[0].title,'仍保留的文件');
   assert.equal((await db.query("select public from storage.buckets where id='wenwen-documents-v4'")).rows[0].public,false);
@@ -46,7 +48,7 @@ test('V5 migration, fixed membership, private snapshots, series, imports, archiv
     await db.query('insert into auth.users(id) values($1)',[user]);
     await db.query('insert into auth.sessions(id,user_id) values($1,$2)',[session,user]);
   }
-  await db.query("insert into public.v5_members values($1,1,'管理員'),($2,2,'搭檔')",[admin,member]);
+  await db.query("insert into public.quiz_v5_members values($1,1,'管理員'),($2,2,'搭檔')",[admin,member]);
   async function client(user, sql, args = []) {
     return db.transaction(async tx => {
       await tx.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify(user ?
@@ -56,14 +58,14 @@ test('V5 migration, fixed membership, private snapshots, series, imports, archiv
     });
   }
   const board = (user, mode='quiz', thread=null) =>
-    client(user,'select v5_board($1,null,null,$2) as out',[mode,thread]);
+    client(user,'select quiz_v5_board($1,null,null,$2) as out',[mode,thread]);
   const act = (user, action, args={}, key=randomUUID()) =>
-    client(user,'select v5_interact($1,$2,$3) as out',[action,args,key]);
+    client(user,'select quiz_v5_interact($1,$2,$3) as out',[action,args,key]);
   const load = (rows, publish=false, resolution='skip', revision=null, user=admin) =>
-    client(user,'select v5_import($1::jsonb,$2,$3,$4,$5) as out',[JSON.stringify(rows),publish,resolution,revision,digest]);
-  const catalog = user => client(user,'select v5_admin_catalog() as out');
+    client(user,'select quiz_v5_import($1::jsonb,$2,$3,$4,$5) as out',[JSON.stringify(rows),publish,resolution,revision,digest]);
+  const catalog = user => client(user,'select quiz_v5_admin_catalog() as out');
   const edit = (user,id,version,action,content=null) =>
-    client(user,'select v5_edit($1,$2,$3,$4) as out',[id,version,action,content]);
+    client(user,'select quiz_v5_edit($1,$2,$3,$4) as out',[id,version,action,content]);
   const row = (question, answer, more={}) => ({content:{question,answer,...more}});
 
   await t.test('anonymous and third-party accounts are blocked, member cannot manage or directly read tables', async () => {
@@ -72,9 +74,9 @@ test('V5 migration, fixed membership, private snapshots, series, imports, archiv
     await assert.rejects(catalog(member),failure('PT403'));
     await assert.rejects(load([],false,'skip',null,member),failure('PT403'));
     await assert.rejects(edit(member,null,null,'create',{}),failure('PT403'));
-    await assert.rejects(client(member,'select * from public.v5_catalog'),failure('42501'));
-    await assert.rejects(client(admin,'select * from public.v5_threads'),failure('42501'));
-    await assert.rejects(client(admin,"select v5_copy_room('TESTROOM')"),failure('42501'));
+    await assert.rejects(client(member,'select * from public.quiz_v5_catalog'),failure('42501'));
+    await assert.rejects(client(admin,'select * from public.quiz_v5_threads'),failure('42501'));
+    await assert.rejects(client(admin,"select quiz_v5_copy_room('TESTROOM')"),failure('42501'));
     await assert.rejects(act(admin,'draw'),failure('PT409'));
   });
 
@@ -90,11 +92,13 @@ test('V5 migration, fixed membership, private snapshots, series, imports, archiv
     assert.equal(gap.series_gap,'故事組');
     await assert.rejects(load([items[1]],true,'skip',gap.revision),failure('PT400'));
     const preview = await load(items);
-    assert.deepEqual([preview.added,preview.drafts,preview.errors],[3,1,2]);
+    assert.deepEqual([preview.added,preview.drafts,preview.errors,preview.duplicates],[3,1,1,1]);
     assert.deepEqual(await catalog(admin),[]);
     await load(items,true,'skip',preview.revision);
     await assert.rejects(load(items,true,'skip',preview.revision),failure('PT409'));
-    assert.equal((await load(items)).duplicates,3);
+    assert.equal((await load(items)).duplicates,4);
+    assert.equal((await board(member)).published_count,2);
+    assert.equal((await board(member)).remaining_count,2);
     assert.equal((await catalog(admin)).find(q => q.external_id === 'draft').status,'draft');
   });
 
@@ -103,11 +107,14 @@ test('V5 migration, fixed membership, private snapshots, series, imports, archiv
     const first = await act(admin,'draw',{},drawKey);
     assert.equal(await act(admin,'draw',{},drawKey),first);
     assert.equal((await board(admin)).draft.snapshot.sequence,1);
-    assert.equal((await board(admin)).draft.snapshot.answer,'不能提前外洩');
+    await assert.rejects(act(admin,'swap',{thread_id:first}),failure('PT409'));
+    assert.equal((await board(admin)).draft.snapshot.answer,undefined);
+    assert.equal((await board(member)).remaining_count,1);
     assert.equal((await board(member)).draft,null);
     assert.deepEqual((await board(member,'thread',first)).threads,[]);
     await assert.rejects(act(member,'draw'),failure('PT409'));
     await act(admin,'send',{thread_id:first});
+    assert.equal((await board(admin,'thread',first)).threads[0].snapshot.answer,undefined);
     const before = await board(member,'home');
     assert.equal(before.unread,1);
     assert.equal(before.threads[0].snapshot.question,'首題');
@@ -135,9 +142,13 @@ test('V5 migration, fixed membership, private snapshots, series, imports, archiv
     assert.equal((await board(member)).draft.snapshot.sequence,2);
     await act(member,'send',{thread_id:replacement});
     await act(admin,'answer',{thread_id:replacement,text:'不必答對也能繼續'});
+    assert.equal((await board(member)).remaining_count,0);
     await act(admin,'reset');
-    await act(admin,'draw');
-    assert.equal((await board(admin)).draft.snapshot.answer,'新版答案');
+    const updatedDraft = await act(admin,'draw');
+    assert.equal((await board(admin)).draft.snapshot.answer,undefined);
+    await act(admin,'send',{thread_id:updatedDraft});
+    await act(member,'answer',{thread_id:updatedDraft,text:'另一輪'});
+    assert.equal((await board(admin,'thread',updatedDraft)).threads[0].snapshot.answer,'新版答案');
     await act(admin,'favorite',{thread_id:first,saved:true});
     assert.equal((await board(admin,'favorites')).threads[0].response,'自由回答');
     await act(member,'comment',{thread_id:first,text:'我喜歡這個答案'});
@@ -146,11 +157,29 @@ test('V5 migration, fixed membership, private snapshots, series, imports, archiv
     assert.equal((await board(admin,'thread',followup)).threads[0].snapshot.answer,undefined);
   });
 
+  await t.test('standalone swaps use one draw result and roll back when the pool runs out', async () => {
+    await db.exec("update public.quiz_v5_catalog set status='disabled' where series_id is not null");
+    const cards = Array.from({length:40},(_,i)=>row(`普通題 ${i}`,`答案 ${i}`,{status:'published'}));
+    const review = await load(cards);
+    await load(cards,true,'skip',review.revision);
+    const used = new Set();
+    let id = await act(admin,'draw');
+    for (let i=0;i<40;i++) {
+      const draft = (await board(admin)).draft;
+      assert.equal(draft.id,id);
+      assert.equal(used.has(draft.snapshot.question),false);
+      used.add(draft.snapshot.question);
+      if (i<39) id = await act(admin,'swap',{thread_id:id});
+    }
+    await assert.rejects(act(admin,'swap',{thread_id:id}),failure('PT409'));
+    assert.equal((await board(admin)).draft.id,id);
+  });
+
   await t.test('verified legacy room can be copied twice and the second run does not duplicate', async () => {
-    await assert.rejects(db.query("select v5_copy_room('TESTROOM')"),failure('PT400'));
-    await db.query("insert into v5_legacy_members values('TESTROOM',$1,$1),('TESTROOM',$2,$2)",[admin,member]);
-    assert.equal((await db.query("select v5_copy_room('TESTROOM') as n")).rows[0].n,1);
-    assert.equal((await db.query("select v5_copy_room('TESTROOM') as n")).rows[0].n,0);
+    await assert.rejects(db.query("select quiz_v5_copy_room('TESTROOM')"),failure('PT400'));
+    await db.query("insert into quiz_v5_legacy_members values('TESTROOM',$1,$1),('TESTROOM',$2,$2)",[admin,member]);
+    assert.equal((await db.query("select quiz_v5_copy_room('TESTROOM') as n")).rows[0].n,1);
+    assert.equal((await db.query("select quiz_v5_copy_room('TESTROOM') as n")).rows[0].n,0);
     const archive = await board(member,'archive');
     assert.deepEqual(archive.archive,[{answer:'舊參考',created_at:123,explanation:null,question:'V4 歷史',response:'舊回答'}]);
     assert.equal(JSON.stringify(archive).includes('old-token'),false);

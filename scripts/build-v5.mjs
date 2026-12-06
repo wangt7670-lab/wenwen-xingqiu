@@ -13,14 +13,10 @@ for (const name of variables) {
 const vendor = new URL('../public/vendor/', import.meta.url);
 await mkdir(vendor, {recursive:true});
 await rm(new URL('web-llm.js', vendor), {force:true});
+await rm(new URL('v5-workbook.js', vendor), {force:true});
 await build({
   stdin:{contents:"export { createClient } from '@supabase/supabase-js';",
     resolveDir:fileURLToPath(new URL('..', import.meta.url))},
   outfile:fileURLToPath(new URL('supabase.js', vendor)),
-  bundle:true, platform:'browser', format:'esm', target:'es2022', minify:true
-});
-await build({
-  entryPoints:[fileURLToPath(new URL('../public/v5-browser-workbook.js', import.meta.url))],
-  outfile:fileURLToPath(new URL('v5-workbook.js', vendor)),
   bundle:true, platform:'browser', format:'esm', target:'es2022', minify:true
 });

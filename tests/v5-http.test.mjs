@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { exportWorkbook, readWorkbook } from '../server/v5-excel.mjs';
+import { parseQuestionText } from '../server/v5-question-text.mjs';
 import api from '../netlify/functions/api.mjs';
 
 test('workbooks round-trip literal cell text, reject formulas and report row limits', async () => {
@@ -31,11 +32,11 @@ test('Netlify V5 routes honor preview isolation, token verification and Excel re
     calls.push({endpoint, token:options.headers.authorization, data:JSON.parse(options.body)});
     assert.equal(new URL(url).hostname,'test.supabase.co');
     assert.equal(options.headers.apikey,'sb_publishable_test');
-    if (endpoint === 'v5_role' && options.headers.authorization !== adminToken) {
+    if (endpoint === 'quiz_v5_role' && options.headers.authorization !== adminToken) {
       return Response.json({code:'PT403',message:'需要管理員權限'},{status:403});
     }
-    if (endpoint === 'v5_board') return Response.json({threads:[{snapshot:{question:'只有題幹'}}]});
-    if (endpoint === 'v5_import') return Response.json({revision:17,added:1,errors:0,rows:[]});
+    if (endpoint === 'quiz_v5_board') return Response.json({threads:[{snapshot:{question:'只有題幹'}}]});
+    if (endpoint === 'quiz_v5_import') return Response.json({revision:17,added:1,errors:0,rows:[]});
     return Response.json('admin');
   };
   const config = await request('/config');
@@ -67,6 +68,26 @@ test('Netlify V5 routes honor preview isolation, token verification and Excel re
   });
   assert.equal(csvPreview.status,200);
   assert.equal(calls.at(-1).data.p_rows[0].content.answer,'答案, 含逗號');
+  const paste = await request('/quiz/preview',{method:'POST',headers:{authorization:adminToken,'x-v5-filename':'pasted.txt'},
+    body:'1. 首題？\n答案：首答\n2、次題？'});
+  assert.equal(paste.status,200);
+  assert.equal(calls.at(-1).data.p_rows[0].content.status,'published');
+  assert.match(calls.at(-1).data.p_rows[1].error,/缺少答案/);
+  const batch = (token,revision) => request('/quiz/batch-import',{method:'POST',
+    headers:{authorization:token},body:JSON.stringify({rows:[{row:9,content:{question:'所選題',answer:'所選答案'}}],revision})});
+  assert.equal((await batch(memberToken,17)).status,403);
+  assert.equal((await batch(adminToken,16)).status,409);
+  assert.equal((await (await batch(adminToken,17)).json()).committed,true);
+  assert.deepEqual(calls.at(-1).data.p_rows.map(row=>row.row),[9]);
   process.env.PREVIEW_SUPABASE_URL = process.env.SUPABASE_URL;
   assert.equal((await request('/config')).status,503);
+});
+
+test('pasted questions keep source lines, strip numbering and flag malformed entries', () => {
+  const rows = parseQuestionText('1. 狐狸為甚麼摔跤？\n答案：腳滑。\n\n（2）漏填答案\n3、好嗎？\nA: 可以\n解析：因為可以。');
+  assert.deepEqual(rows.map(({row})=>row),[1,4,5]);
+  assert.equal(rows[0].content.question,'狐狸為甚麼摔跤？');
+  assert.match(rows[1].error,/缺少答案/);
+  assert.equal(rows[2].content.answer,'可以');
+  assert.equal(rows[2].content.explanation,'因為可以。');
 });
