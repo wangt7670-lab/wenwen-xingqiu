@@ -1,6 +1,6 @@
-import { createClient } from './vendor/supabase.js';
 import { escape as html } from './studio.js';
 import { openAdmin } from './v5-admin.js';
+import { localBoard, localInteract } from './v5-local.js';
 
 const $ = selector => document.querySelector(selector);
 const titles = {quiz:'考考你', favorites:'我們的收藏庫', archive:'V4 歷史問答', thread:'信箱'};
@@ -44,7 +44,8 @@ const pending = thread => thread.recipient === state.board.me && thread.status =
 
 function showHome() {
   const {members, me, unread, threads, ready} = state.board;
-  $('#v5-greeting').textContent = ready ? `${members[me]}，歡迎回來。` : '等待管理員配置另一個帳戶。';
+  $('#v5-greeting').textContent = !state.session ? '問答與收藏儲存在這個瀏覽器。' :
+    ready ? `${members[me]}，歡迎回來。` : '等待管理員配置另一位搭檔。';
   $('#v5-unread').textContent = `${unread} 項未讀`;
   $('#v5-inbox').innerHTML = threads.length ? `<ul>${threads.map(thread => `<li>
     <button type="button" class="link-button" data-open-thread="${html(thread.id)}">${html(thread.snapshot.question)}</button>
@@ -57,7 +58,13 @@ function field(name, label, limit, required = false) {
 }
 
 function renderCompose() {
+  const local = !state.session;
   const {draft, ready, published_count: count, round} = state.board;
+  const custom = `<form data-task="custom" data-draft="custom">
+      ${field('question','題目',500,true)}${field('answer','參考答案（選填）',3000)}
+      ${field('explanation','補充解釋（選填）',3000)}
+      <button class="button primary" ${ready ? '' : 'disabled'}>${local ? '開始作答' : '發送給 TA'}</button></form>`;
+  if (local) return `<h2>自己寫一道題</h2>${custom}`;
   const draftCard = draft ? `<div class="v5-version">
     <h3>寄出前預覽</h3><p class="v5-text">${html(draft.snapshot.question)}</p>
     <p class="v5-text"><b>參考答案</b><br>${html(draft.snapshot.answer)}</p>
@@ -70,19 +77,15 @@ function renderCompose() {
       <button type="button" class="button subtle" data-action="reset" ${ready ? '' : 'disabled'}>重開抽題一輪</button></div>`
       : '<p>題庫目前未有已發佈題目。管理員可到題庫管理匯入 Excel。</p>'}
     ${draftCard}
-    <details class="v5-edit" ${draftValues.has('custom') ? 'open' : ''}><summary>自己寫一道</summary>
-      <form data-task="custom" data-draft="custom">
-      ${field('question','題目',500,true)}${field('answer','參考答案（選填）',3000)}
-      ${field('explanation','補充解釋（選填）',3000)}
-      <button class="button primary" ${ready ? '' : 'disabled'}>發送給 TA</button></form>
-    </details>`;
+    <details class="v5-edit" ${draftValues.has('custom') ? 'open' : ''}><summary>自己寫一道</summary>${custom}</details>`;
 }
 
 function detail(thread) {
   const {id, snapshot, response, status, favorite, unread, messages} = thread;
+  const local = !state.session;
   const open = state.screen === 'thread' || expanded.has(id);
   const afterAnswer = status === 'answered' ? `
-    <div class="v5-version"><strong>${person(thread.recipient)}的回答</strong><p class="v5-text">${html(response)}</p></div>
+    <div class="v5-version"><strong>${local ? '回答' : `${person(thread.recipient)}的回答`}</strong><p class="v5-text">${html(response)}</p></div>
     ${snapshot.answer ? `<p class="v5-text"><strong>參考答案</strong><br>${html(snapshot.answer)}</p>` : ''}
     ${snapshot.explanation ? `<p class="v5-text">${html(snapshot.explanation)}</p>` : ''}
     <div class="v5-tools">
@@ -94,7 +97,7 @@ function detail(thread) {
       <button class="button primary">送出反問</button></form>` : ''}
     ${messages.map(message => `<p class="v5-text"><b>${person(message.author)}</b><br>${html(message.body)}</p>`).join('')}
     <form data-task="comment" data-thread="${html(id)}" data-draft="comment-${html(id)}">
-      ${field('text','留言',3000,true)}<button class="button subtle">留言給 TA</button>
+      ${field('text','留言',3000,true)}<button class="button subtle">${local ? '儲存留言' : '留言給 TA'}</button>
     </form>` : '';
   const waiting = pending(thread)
     ? `<form data-task="answer" data-thread="${html(id)}" data-draft="answer-${html(id)}">
@@ -102,7 +105,7 @@ function detail(thread) {
     : '<p>已寄出，等候 TA 作答。</p>';
   return `<details class="v5-thread" data-thread-card="${html(id)}" ${open ? 'open' : ''}>
     <summary>${html(snapshot.question)}${pending(thread) ? ' · 待回答' : ''}</summary>
-    <p class="v5-muted">${person(thread.sender)} → ${person(thread.recipient)} · ${html(date(thread.sent_at))}</p>
+    <p class="v5-muted">${local ? '' : `${person(thread.sender)} → ${person(thread.recipient)} · `}${html(date(thread.sent_at))}</p>
     ${snapshot.series_id ? `<p>${html(snapshot.series_id)} · 第 ${html(snapshot.sequence)} 題</p>` : ''}
     ${thread.parent_id ? `<button type="button" class="link-button" data-open-thread="${html(thread.parent_id)}">查看原問題</button>` : ''}
     ${unread ? `<button type="button" class="link-button" data-action="read" data-thread="${html(id)}">標為已讀</button>` : ''}
@@ -111,6 +114,8 @@ function detail(thread) {
 
 function render() {
   const home = state.screen === 'home';
+  $('[data-screen="archive"]').hidden = !state.session;
+  $('#v5-quiz-subtitle').textContent = state.session ? '隨機題庫、自己出題' : '自己出題、輪流作答';
   $('#v5-home').hidden = !home;
   $('#v5-module').hidden = home;
   if (home) {
@@ -146,7 +151,15 @@ function render() {
 }
 
 async function refresh(background = false) {
-  if (!state.session || (background && (document.hidden || state.refreshing))) return;
+  if (!state.session) {
+    if (!background) {
+      const {screen, before, thread, search} = state;
+      state.board = localBoard({mode:screen, before, thread, search});
+      render();
+    }
+    return;
+  }
+  if (background && (document.hidden || state.refreshing)) return;
   const request = ++state.request;
   const {generation, screen} = state;
   state.refreshing = request;
@@ -166,19 +179,12 @@ async function refresh(background = false) {
     if (background && document.activeElement?.closest('form[data-draft]')) return;
     state.board = board;
     render();
-    if ($('#v5-app').hidden) {
-      $('#v5-login').hidden = true;
-      $('#v5-app').hidden = false;
-      $('#request-otp').reset();
-      $('#verify-otp').reset();
-      $('#verify-otp').hidden = true;
-      notice();
-    }
+    $('#v5-app').hidden = false;
   } catch (error) {
     if (generation !== state.generation || request !== state.request) return;
     if (error.status === 401 || error.status === 403) {
-      hidePrivateContent();
-      connection(error.status === 401 ? '登入已過期，請登出後重新登入。' : error.message);
+      await sessionChanged(null);
+      notice(error.status === 401 ? '雙人空間連結已失效，目前使用本機模式。' : '這個連結無法進入雙人空間，目前使用本機模式。');
     } else {
       connection('暫時無法更新資料，請檢查網絡後重試。',true);
     }
@@ -203,17 +209,27 @@ async function navigate(screen, thread = null) {
 
 async function mutate(action, args, form = null) {
   const {generation} = state;
-  const key = JSON.stringify([action,args]);
-  const requestId = retries.get(key) ?? crypto.randomUUID();
-  retries.set(key,requestId);
-  const thread = await call('/interact',{json:{action,args,requestId}});
+  let thread;
+  if (state.session) {
+    const key = JSON.stringify([action,args]);
+    const requestId = retries.get(key) ?? crypto.randomUUID();
+    retries.set(key,requestId);
+    thread = await call('/interact',{json:{action,args,requestId}});
+    if (generation === state.generation) retries.delete(key);
+  } else {
+    thread = localInteract(action,args);
+  }
   if (generation !== state.generation) return;
-  retries.delete(key);
   if (form) draftValues.delete(form.dataset.draft);
   if (thread) expanded.add(thread);
   if (form?.dataset.parent) state.followup = null;
   notice('已儲存。');
-  await refresh();
+  if (!state.session && action === 'custom') {
+    await navigate('thread',thread);
+    $('#v5-thread-list textarea')?.focus();
+  } else {
+    await refresh();
+  }
 }
 
 async function run(element, task) {
@@ -304,9 +320,10 @@ async function sessionChanged(session) {
     retries.clear();
     hidePrivateContent();
   }
-  $('#v5-login').hidden = Boolean(session);
   if (!session) {
     connection();
+    await refresh();
+    $('#v5-app').hidden = false;
   } else if (!state.board && !state.refreshing) {
     notice();
     connection('正在連線…');
@@ -315,45 +332,44 @@ async function sessionChanged(session) {
 }
 
 async function boot() {
-  const config = await call('/config');
-  state.client = createClient(config.url,config.publishable,{auth:{detectSessionInUrl:false}});
-  $('#request-otp button').disabled = false;
-  state.client.auth.onAuthStateChange((_event, session) => {
-    setTimeout(() => sessionChanged(session),0);
-  });
-  $('#request-otp').onsubmit = event => {
-    event.preventDefault();
-    run(event.target,async () => {
-      const email = event.target.elements.email.value.trim();
-      const {error} = await state.client.auth.signInWithOtp({email,options:{shouldCreateUser:false}});
-      if (error && error.status === 429) throw Error('發送過於頻密，請稍後再試。');
-      if (error && error.status >= 500) throw Error('暫時無法發送驗證碼，請稍後再試。');
-      const form = $('#verify-otp');
-      form.dataset.email = email;
-      form.hidden = false;
-      form.elements.token.focus();
-      notice('如果這個電郵可登入，請查看驗證碼。');
+  const token = new URLSearchParams(location.hash.slice(1)).get('private');
+  if (token !== null) history.replaceState(history.state,'',location.pathname+location.search);
+  await refresh();
+  if (token !== null && !/^[a-f0-9]{64}$/i.test(token)) {
+    notice('雙人空間連結無效。');
+    return;
+  }
+  try {
+    const [config, {createClient}] = await Promise.all([call('/config'),import('./vendor/supabase.js')]);
+    state.client = createClient(config.url,config.publishable,{auth:{detectSessionInUrl:false}});
+    if (token) {
+      const {error} = await state.client.auth.verifyOtp({token_hash:token,type:'email'});
+      if (error) notice('這個雙人空間連結無效或已使用，請使用另一條有效連結。');
+    }
+    state.client.auth.onAuthStateChange((event, session) => {
+      if (event === 'INITIAL_SESSION' && !session) return;
+      setTimeout(() => sessionChanged(session).catch(error => notice(error.message)),0);
     });
-  };
-  $('#verify-otp').onsubmit = event => {
-    event.preventDefault();
-    run(event.target,async () => {
-      const {error} = await state.client.auth.verifyOtp({email:event.target.dataset.email,
-        token:event.target.elements.token.value.trim(),type:'email'});
-      if (error) throw Error('驗證碼無效或已過期。');
-    });
-  };
+  } catch {
+    if (token) notice('暫時無法驗證雙人空間連結，請稍後重新開啟原始連結。');
+  }
   $('#sign-out').onclick = () => run($('#sign-out'),async () => {
     const {error} = await state.client.auth.signOut({scope:'local'});
-    if (error) throw Error('暫時無法登出，請稍後再試。');
+    if (error) throw Error('暫時無法離開雙人空間，請稍後再試。');
     await sessionChanged(null);
-    notice('已登出。');
+    notice('已返回本機模式。');
   });
   $('#v5-retry').onclick = () => run($('#v5-retry'),() => refresh());
-  const poll = () => refresh(true);
+  const poll = () => refresh(true).catch(error => notice(error.message));
   setInterval(poll,15000);
   document.addEventListener('visibilitychange',poll);
   window.addEventListener('online',poll);
+  window.addEventListener('storage',event => {
+    if (!state.session && event.storageArea === localStorage &&
+      !document.activeElement?.closest('form[data-draft]')) {
+      refresh().catch(error => notice(error.message));
+    }
+  });
 }
 
 boot().catch(error => notice(error.message));

@@ -17,7 +17,7 @@ GitHub 上的 [既有 V5 原型 PR](https://github.com/wangt7670-lab/wenwen-xing
 
 ## V5 架構
 
-- 雙人空間用固定兩個 Supabase Auth UUID，權限在伺服器端配置，一個管理員。電郵驗證碼由 Supabase 發出。Web 使用公開金鑰驗證身份，Netlify 以玩家 JWT 呼叫 Supabase RPC。使用者資料表開啟 RLS 且拒絕直接查表。RPC 驗證仍有效的登入 session、固定成員、角色和資料所有權。
+- 首頁直接開放本機問答與收藏，資料保存在目前的瀏覽器。固定雙人空間可用個人專用連結開啟，沿用原有 Supabase Auth UUID、管理員權限及已保存的紀錄。Netlify 以成員 JWT 呼叫 Supabase RPC，驗證有效工作階段、固定成員、角色和資料所有權。使用者資料表開啟 RLS 且拒絕直接查表。
 - 問答以題庫、寄出快照、作答、留言／反問、收藏及個人讀取狀態儲存。抽題與系列順序由資料庫交易管理。每輪共用抽題紀錄，自寫題目可自由文字作答。收件人在提交前只收到題幹，提交後才取得答案及解釋；收藏與歷史不影響抽題進度。
 - Excel 流程共用受限的 ZIP／XML 讀取器及工作簿匯出。用 external_id 辨識重匯入，由管理員選擇略過或覆蓋。預覽先查必填、重複、公式、順序與狀態，再確認提交。新版題目不改已發題快照。
 - 表演沿用同一種雙人收發流程，作品版本、人工評價與素材可見性獨立保存。文字硬規則顯示實際字數、句數、禁用詞位置及待核對項目。語義與五維評價來自同伴或使用者主動貼回的外部意見。
@@ -42,7 +42,7 @@ GitHub 上的 [既有 V5 原型 PR](https://github.com/wangt7670-lab/wenwen-xing
 
 | 階段 | 可驗收成果 |
 | --- | --- |
-| P0 固定雙人與考考你 | 兩帳戶登入、登出及跨裝置收發，第三帳戶被拒。管理員 Excel 範本、預覽、草稿／發佈、管理、匯出、增量與外部 ID 更新。獨立匯入 100 題，第 62、64 題待審。系列從首題開始，提交後依序續玩，抽完可重開。自由文字回答、反問、收藏及歷史。 |
+| P0 固定雙人與考考你 | 首頁可直接作答與收藏。雙人成員開啟個人專用連結後即可跨裝置收發，管理員可下載 Excel 範本、預覽、草稿／發佈、管理、匯出、增量與外部 ID 更新。獨立匯入 100 題，第 62、64 題待審。系列從首題開始，提交後依序續玩，抽完可重開。自由文字回答、反問、收藏及歷史。 |
 | P1 故事三模式 | 管理員匯入表演挑戰。三句骨架、感官改寫、限時拼圖每次出一題，即時檢查字數、句數、禁用詞，語義標待同伴核對。五維各 0–20、逐句意見、外部評語貼回、保留首版及後續修改並比較。私有素材可標籤、分享、挑選轉成練習。 |
 | P2 錄音及表演擴展 | 手機錄製、授權失敗回退、上傳重試、異地播放和重錄版本。幽默、演講、故事接龍／變形及聽眾追問。作品收藏、成長紀錄和備份。 |
 
@@ -57,9 +57,9 @@ GitHub 上的 [既有 V5 原型 PR](https://github.com/wangt7670-lab/wenwen-xing
 
 ## P0 部署與操作
 
-1. 本機用 Node.js 22.13 或以上執行 `npm ci`、`npm test`、`npm run build`。需要本機登入時，讓 Netlify Dev 連接本機或專用驗收 Supabase，使用 `.env.example` 所列變數。
+1. 本機用 Node.js 22.13 或以上執行 `npm ci`、`npm test`、`npm run build`。需要驗收雙人同步時，讓 Netlify Dev 連接本機或專用驗收 Supabase，使用 `.env.example` 所列變數。
 2. 隔離驗收庫先套用 `supabase/schema.sql`，再按檔名順序執行現有 V4 遷移和 `supabase/migrations/20261206010000_v5_quiz.sql`。已有 V4 表和遷移的環境只套用 V5 遷移。首輪用合成記錄，不將正式房間或使用者檔案複製到預覽。
-3. 在驗收庫的 Supabase Authentication 停用公開註冊，管理員建立兩個 Auth 帳戶。設定可向這兩個驗收地址寄信的 SMTP，在 Magic Link 電郵範本使用 `{{ .Token }}` 發送驗證碼。後端在驗收庫 SQL Editor 設定兩個已核對的 Auth UUID，slot 1 擁有管理權限。
+3. 在驗收庫的 Supabase Authentication 停用公開註冊，管理員確認兩個預先配置的 Auth 成員。後端在驗收庫 SQL Editor 設定兩個已核對的 Auth UUID，slot 1 擁有管理權限。
 
    ```sql
    insert into public.v5_members (user_id, slot, display_name) values
@@ -68,8 +68,23 @@ GitHub 上的 [既有 V5 原型 PR](https://github.com/wangt7670-lab/wenwen-xing
    ```
 
 4. Netlify Deploy Preview 的 Functions 啟用 `PREVIEW_SUPABASE_URL`、`PREVIEW_SUPABASE_SECRET_KEY`、`PREVIEW_SUPABASE_PUBLISHABLE_KEY` 和 `PRODUCTION_SUPABASE_HOST`。預覽庫和正式庫須有各自的主機與金鑰。驗證 `/api/v5/config` 回傳驗收庫 URL 及公開金鑰。驗收時保留 `ENABLE_V4_DOCUMENT_CLEANUP=false`。
-5. 兩個帳戶用各自的瀏覽器登入。管理員開啟「考考你」的「管理題庫」，可下載空白範本，或選首批 100 題工作簿。預覽應見新增 100 筆、錯誤 0 筆、待審 2 筆。確認匯入後，`Q062`、`Q064` 顯示「待審核」；其餘 98 筆進入抽題池。管理員審核列時，以來源標記核對題目和參考答案。既有公開分支已包含來源答文，V5 活動頁和前端資產只按權限顯示 V5 資料。
-6. 用兩個獨立驗收帳戶重走抽題預覽、A 寄出、B 收件及提交、揭曉、反問、收藏與登出。額外用第三個 Auth 帳戶核對存取拒絕，使用管理員及成員分別試匯入與匯出，核對過往快照仍可閱讀。
+5. 兩位成員各自開啟一條專用連結。管理員開啟「考考你」的「管理題庫」，可下載空白範本，或選首批 100 題工作簿。預覽應見新增 100 筆、錯誤 0 筆、待審 2 筆。確認匯入後，`Q062`、`Q064` 顯示「待審核」；其餘 98 筆進入抽題池。管理員審核列時，以來源標記核對題目和參考答案。既有公開分支已包含來源答文，V5 活動頁和前端資產只按權限顯示 V5 資料。
+6. 用兩個獨立驗收帳戶重走抽題預覽、A 寄出、B 收件及提交、揭曉、反問、收藏與離開雙人空間。額外用第三個 Auth 帳戶核對存取拒絕，使用管理員及成員分別試匯入與匯出，核對過往快照仍可閱讀。用全新瀏覽器直接開啟首頁，驗證本機模式可以作答、收藏及重新整理。
+
+### 發出雙人空間專用連結
+
+在受信任的管理端，對已確認的成員電郵執行以下程式。使用對應環境的 Supabase 伺服器金鑰和網站入口網址。每條連結可兌換一次，請私下交給該成員。完成後，該瀏覽器會沿用 Supabase 工作階段。
+
+```js
+import { createClient } from '@supabase/supabase-js';
+
+const supabase = createClient(supabaseUrl, serverKey, {auth:{persistSession:false}});
+const {data, error} = await supabase.auth.admin.generateLink({type:'magiclink', email:memberEmail});
+if (error) throw error;
+if (data.user.id !== expectedMemberId) throw Error('成員身分不符');
+const link = new URL(siteUrl);
+link.hash = new URLSearchParams({private:data.properties.hashed_token}).toString();
+```
 
 ## 舊房間歷史對應
 
@@ -86,4 +101,4 @@ commit;
 
 首次核對映射後，重跑時只執行 `v5_copy_room`。正式資料保留、盤點與備份由有現有專案權限的維護者於切換前完成。回滾時恢復 V4 發佈版本，保留 V5 資料表及兩批備份，並在恢復 V4 排程前核對舊文件保留安排。
 
-Supabase 設定參考 [電郵 OTP](https://supabase.com/docs/guides/auth/auth-email-passwordless)、[登入工作階段](https://supabase.com/docs/guides/auth/sessions)和 [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security)。
+Supabase 設定參考 [產生專用連結](https://supabase.com/docs/reference/javascript/auth-admin-generatelink)、[工作階段](https://supabase.com/docs/guides/auth/sessions)和 [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security)。

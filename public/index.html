@@ -11,7 +11,7 @@
   <div class="app">
     <header class="topbar">
       <a class="identity v5-brand" href="./"><span class="brand-logo" aria-hidden="true"><span class="orbit-star">✦</span><span class="orb-core"></span></span><strong>問問星球</strong></a>
-      <button type="button" class="button subtle" id="sign-out" hidden>登出</button>
+      <button type="button" class="button subtle" id="sign-out" hidden>離開雙人空間</button>
     </header>
     <main>
       <p id="v5-status" role="status" hidden></p>
@@ -19,30 +19,19 @@
         <p id="v5-connection-message" role="status"></p>
         <button type="button" class="button subtle" id="v5-retry" hidden>重新連線</button>
       </div>
-      <section class="feature-card v5-login" id="v5-login">
-        <h1>登入你的問問星球</h1>
-        <form id="request-otp">
-          <div class="field"><label for="account">電郵</label><input id="account" type="email" name="email" autocomplete="email" autocapitalize="none" spellcheck="false" required></div>
-          <button class="button primary" type="submit" disabled>發送驗證碼</button>
-        </form>
-        <form id="verify-otp" hidden>
-          <div class="field"><label for="login-code">電郵驗證碼</label><input id="login-code" name="token" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" required></div>
-          <button class="button primary" type="submit">登入</button>
-        </form>
-      </section>
-      <section id="v5-app" hidden>
+      <section id="v5-app">
         <div id="v5-home">
           <section class="side-card v5-inbox">
             <h2>待處理信箱</h2><span id="v5-unread" class="round-tag"></span>
             <div id="v5-inbox"></div>
           </section>
           <nav class="v5-overview" aria-label="主要模組">
-            <button type="button" class="category-card" data-screen="quiz"><span class="cat-icon" aria-hidden="true">💌</span><b>考考你</b><small>隨機題庫、自己出題</small></button>
+            <button type="button" class="category-card" data-screen="quiz"><span class="cat-icon" aria-hidden="true">💌</span><b>考考你</b><small id="v5-quiz-subtitle">自己出題、輪流作答</small></button>
             <button type="button" class="category-card" data-screen="performance"><span class="cat-icon" aria-hidden="true">🎙</span><b>請開始你的表演</b><small>故事、幽默、演講</small></button>
           </nav>
           <nav class="v5-tools" aria-label="紀錄">
             <button type="button" class="button subtle" data-screen="favorites">我們的收藏庫</button>
-            <button type="button" class="button subtle" data-screen="archive">V4 歷史問答</button>
+            <button type="button" class="button subtle" data-screen="archive" hidden>V4 歷史問答</button>
           </nav>
           <section class="hero v5-hero">
             <div class="hero-copy">
