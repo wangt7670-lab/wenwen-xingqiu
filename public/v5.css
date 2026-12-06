@@ -16,6 +16,8 @@
 #v5-app .link-button { min-height:44px; white-space:normal; }
 #v5-module .section-heading { margin-top:12px; }
 #v5-compose,#v5-admin { min-height:0; }
+#v5-local-bank { min-height:0; margin-top:12px; }
+#v5-compose > .v5-tools { margin:12px 0; }
 .v5-threads { display:grid; gap:12px; }
 .v5-thread,.v5-version { background:#fff; border:1px solid #ece9ed; border-radius:18px; padding:16px; overflow-wrap:anywhere; }
 .v5-thread summary { cursor:pointer; font-weight:850; }

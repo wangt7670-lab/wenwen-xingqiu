@@ -31,7 +31,7 @@ export async function openAdmin(root, call, refresh) {
     <button class="button ghost" type="button" data-template>下載 Excel 範本</button>
     <button class="button ghost" type="button" data-export>匯出 Excel 備份</button></div>
     <form data-preview>
-      <label class="field">題庫（.xlsx，2 MiB，最多 500 筆）<input id="v5-workbook" accept=".xlsx" type="file" required></label>
+      <label class="field">題庫（.xlsx 或 CSV UTF-8，2 MiB，最多 500 筆）<input id="v5-workbook" accept=".xlsx,.csv" type="file" required></label>
       <label class="field">遇到相同外部編號<select name="resolution"><option value="skip">略過已有題目</option>
         <option value="overwrite">覆蓋相同外部編號</option></select></label>
       <button class="button primary">預覽匯入</button>
@@ -120,7 +120,8 @@ export async function openAdmin(root, call, refresh) {
 
   const resolution = () => previewForm.elements.resolution.value;
   const upload = (action, selected, reviewed) => call(`/quiz/${action}`, {body:selected,headers:{
-    'content-type':'application/octet-stream', 'x-v5-filename':'workbook.xlsx', 'x-v5-resolution':resolution(),
+    'content-type':'application/octet-stream', 'x-v5-filename':/\.csv$/i.test(selected.name) ? 'workbook.csv' : 'workbook.xlsx',
+    'x-v5-resolution':resolution(),
     ...(reviewed ? {'x-v5-preview':reviewed.digest, 'x-v5-revision':String(reviewed.revision)} : {})
   }});
   previewForm.addEventListener('change',() => {
@@ -129,8 +130,8 @@ export async function openAdmin(root, call, refresh) {
   bindAction(previewForm,async () => {
     const selected = input.files[0];
     const mode = resolution();
-    if (!selected || !selected.name.toLowerCase().endsWith('.xlsx') || selected.size > 2*1024*1024) {
-      throw Error('請選擇 2 MiB 以內的 .xlsx。');
+    if (!selected || !/\.(xlsx|csv)$/i.test(selected.name) || selected.size > 2*1024*1024) {
+      throw Error('請選擇 2 MiB 以內的 .xlsx 或 .csv。');
     }
     const data = await upload('preview',selected);
     if (!stillOpen() || input.files[0] !== selected || resolution() !== mode) return;

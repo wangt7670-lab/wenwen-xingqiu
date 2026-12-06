@@ -19,3 +19,8 @@ await build({
   outfile:fileURLToPath(new URL('supabase.js', vendor)),
   bundle:true, platform:'browser', format:'esm', target:'es2022', minify:true
 });
+await build({
+  entryPoints:[fileURLToPath(new URL('../public/v5-browser-workbook.js', import.meta.url))],
+  outfile:fileURLToPath(new URL('v5-workbook.js', vendor)),
+  bundle:true, platform:'browser', format:'esm', target:'es2022', minify:true
+});

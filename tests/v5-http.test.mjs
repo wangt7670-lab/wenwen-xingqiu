@@ -60,6 +60,13 @@ test('Netlify V5 routes honor preview isolation, token verification and Excel re
   assert.equal(committed.status,200);
   assert.equal(calls.at(-1).data.p_revision,17);
   assert.equal(calls.at(-1).data.p_publish,true);
+  const csvPreview = await request('/quiz/preview', {
+    method:'POST',
+    headers:{authorization:adminToken, 'x-v5-filename':'cards.csv'},
+    body:'题目,答案\nCSV 測試,"答案, 含逗號"'
+  });
+  assert.equal(csvPreview.status,200);
+  assert.equal(calls.at(-1).data.p_rows[0].content.answer,'答案, 含逗號');
   process.env.PREVIEW_SUPABASE_URL = process.env.SUPABASE_URL;
   assert.equal((await request('/config')).status,503);
 });

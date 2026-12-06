@@ -1,6 +1,6 @@
 import { escape as html } from './studio.js';
 import { openAdmin } from './v5-admin.js';
-import { localBoard, localInteract } from './v5-local.js';
+import { importLocalQuestions, localBoard, localInteract, previewLocalQuestions } from './v5-local.js';
 
 const $ = selector => document.querySelector(selector);
 const titles = {quiz:'考考你', favorites:'我們的收藏庫', archive:'V4 歷史問答', thread:'信箱'};
@@ -64,7 +64,14 @@ function renderCompose() {
       ${field('question','題目',500,true)}${field('answer','參考答案（選填）',3000)}
       ${field('explanation','補充解釋（選填）',3000)}
       <button class="button primary" ${ready ? '' : 'disabled'}>${local ? '開始作答' : '發送給 TA'}</button></form>`;
-  if (local) return `<h2>自己寫一道題</h2>${custom}`;
+  if (local) {
+    const {catalogCount, drawCount} = state.board;
+    const draw = catalogCount ? `<p>本機題庫共 ${catalogCount} 題 · 本輪餘下 ${drawCount} 題</p>
+      <button class="button primary" type="button" data-action="${drawCount ? 'draw' : 'reset'}">${drawCount ? '隨機抽一題' : '重開一輪'}</button>`
+      : '';
+    return `<h2>考考你</h2>${draw}<div class="v5-tools"><a class="button subtle" href="#v5-local-bank">匯入 Excel／CSV</a></div>
+      <h3>自己寫一道題</h3>${custom}`;
+  }
   const draftCard = draft ? `<div class="v5-version">
     <h3>寄出前預覽</h3><p class="v5-text">${html(draft.snapshot.question)}</p>
     <p class="v5-text"><b>參考答案</b><br>${html(draft.snapshot.answer)}</p>
@@ -124,6 +131,7 @@ function render() {
   }
   $('#v5-module-title').textContent = state.screen === 'performance' ? '請開始你的表演' : titles[state.screen];
   $('#v5-admin-toggle').hidden = state.screen !== 'quiz' || state.board.role !== 'admin';
+  $('#v5-local-bank').hidden = state.screen !== 'quiz' || Boolean(state.session);
   if (state.board.role !== 'admin') closeAdmin();
   $('#v5-compose').hidden = !['performance','quiz'].includes(state.screen);
   $('#v5-search').hidden = state.screen !== 'quiz';
@@ -224,7 +232,7 @@ async function mutate(action, args, form = null) {
   if (thread) expanded.add(thread);
   if (form?.dataset.parent) state.followup = null;
   notice('已儲存。');
-  if (!state.session && action === 'custom') {
+  if (!state.session && (action === 'custom' || action === 'draw')) {
     await navigate('thread',thread);
     $('#v5-thread-list textarea')?.focus();
   } else {
@@ -258,7 +266,7 @@ $('#v5-app').addEventListener('toggle', event => {
 },true);
 $('#v5-app').addEventListener('submit', event => {
   const form = event.target;
-  if (form.closest('#v5-admin')) return;
+  if (form.closest('#v5-admin, #v5-local-bank')) return;
   event.preventDefault();
   run(form, async () => {
     const values = Object.fromEntries(new FormData(form));
@@ -308,6 +316,53 @@ function hidePrivateContent() {
   closeAdmin();
 }
 
+function setupLocalImport() {
+  const form = $('#v5-local-import');
+  const file = form.querySelector('input');
+  const report = $('#v5-local-report');
+  const preview = $('#v5-local-preview');
+  const confirm = $('#v5-local-confirm');
+  let rows;
+  function clear() {
+    rows = null;
+    preview.replaceChildren();
+    confirm.hidden = true;
+  }
+  file.addEventListener('change', () => {
+    clear();
+    report.textContent = '';
+  });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    run(form, async () => {
+      clear();
+      const selected = file.files[0];
+      report.textContent = '正在讀取檔案…';
+      try {
+        const {readLocalFile} = await import('./vendor/v5-workbook.js');
+        const parsed = await readLocalFile(selected);
+        if (file.files[0] !== selected || state.session) return;
+        const {questions, duplicates, excluded, errors} = previewLocalQuestions(parsed);
+        rows = parsed;
+        report.textContent = `可匯入 ${questions.length} 題 · 已略過 ${duplicates} 道重複題、${excluded} 道待審或停用題 · ${errors.length} 列需修正`;
+        preview.innerHTML = `${questions.length ? `<ul>${questions.slice(0,5).map(card => `<li>${html(card.question)}</li>`).join('')}</ul>` : ''}
+          ${errors.length ? `<ul>${errors.slice(0,5).map(item => `<li>第 ${item.row} 列 · ${html(item.detail)}</li>`).join('')}</ul>` : ''}`;
+        confirm.hidden = questions.length === 0;
+      } catch (error) {
+        if (file.files[0] === selected) report.textContent = error.message;
+      }
+    });
+  });
+  confirm.addEventListener('click', () => run(confirm, async () => {
+    if (!rows || state.session) return;
+    const count = importLocalQuestions(rows);
+    clear();
+    form.reset();
+    report.textContent = `已匯入 ${count} 題。可用「隨機抽一題」開始作答。`;
+    await refresh();
+  }));
+}
+
 async function sessionChanged(session) {
   const sameUser = state.session?.user.id === session?.user.id;
   state.session = session;
@@ -332,6 +387,7 @@ async function sessionChanged(session) {
 }
 
 async function boot() {
+  setupLocalImport();
   const token = new URLSearchParams(location.hash.slice(1)).get('private');
   if (token !== null) history.replaceState(history.state,'',location.pathname+location.search);
   await refresh();

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { backendConfig } from './deployment.mjs';
 import { fail, readBody, readBytes } from './http.mjs';
 import { exportWorkbook, readWorkbook, workbookLimit } from './v5-excel.mjs';
+import { readCsv } from '../public/v5-csv.js';
 
 const headers = {'cache-control':'private, no-store', 'x-content-type-options':'nosniff'};
 const json = value => Response.json(value, {headers});
@@ -78,20 +79,29 @@ export async function handleV5(request, path) {
 
   if (method === 'POST' && ['/api/v5/quiz/preview','/api/v5/quiz/publish'].includes(path)) {
     await db('v5_role', {require_admin:true});
-    if (!/\.xlsx$/i.test(request.headers.get('x-v5-filename') ?? '')) fail(400, '請選擇 .xlsx 檔案。');
+    const format = /\.(xlsx|csv)$/i.exec(request.headers.get('x-v5-filename') ?? '')?.[1].toLowerCase();
+    if (!format) fail(400, '請選擇 .xlsx 或 .csv 檔案。');
     const resolution = request.headers.get('x-v5-resolution') ?? 'skip';
     if (!['skip','overwrite'].includes(resolution)) fail(400, '請選擇重複外部編號的處理方式。');
     const bytes = await readBytes(request, workbookLimit);
-    const digest = createHash('sha256').update(resolution).update('\0').update(bytes).digest('hex');
+    const digest = createHash('sha256').update(format).update('\0').update(resolution).update('\0').update(bytes).digest('hex');
     const publishing = path.endsWith('/publish');
     const revision = request.headers.get('x-v5-revision');
     if (publishing && (request.headers.get('x-v5-preview') !== digest || !/^\d{1,15}$/.test(revision ?? ''))) {
       fail(409, '檔案或匯入選項已變更，請重新預覽。');
     }
-    const rows = await readWorkbook(bytes);
+    const rows = format === 'csv' ? csvRows(bytes) : await readWorkbook(bytes);
     const result = await db('v5_import', {p_rows:rows, p_publish:publishing, p_resolution:resolution,
       p_revision:publishing ? Number(revision) : null, p_digest:digest});
     return json({...result, digest});
   }
   fail(404, '找不到 V5 路徑。');
+}
+
+function csvRows(bytes) {
+  try {
+    return readCsv(bytes);
+  } catch (error) {
+    fail(400,error.message);
+  }
 }
