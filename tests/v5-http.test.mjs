@@ -10,9 +10,9 @@ test('workbooks round-trip literal cell text, reject formulas and report row lim
   for (const [field,value] of Object.entries(original)) assert.equal(result.content[field],value);
   const withFormula = exportWorkbook([original], xml => xml.replace(
     /<c r="B2".*?<\/c>/u,'<c r="B2"><f>2+2</f><v>4</v></c>'));
-  assert.match((await readWorkbook(withFormula))[0].error,/純文字/);
+  assert.match((await readWorkbook(withFormula))[0].error,/纯文本/);
   await assert.rejects(readWorkbook(exportWorkbook(Array.from({length:501},() => original))),/500/);
-  await assert.rejects(readWorkbook(Buffer.from('not a workbook')),/無法讀取/);
+  await assert.rejects(readWorkbook(Buffer.from('not a workbook')),/无法读取/);
 });
 
 test('Netlify V5 routes honor preview isolation, token verification and Excel review', async t => {

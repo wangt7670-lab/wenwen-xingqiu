@@ -1,11 +1,11 @@
 export const quizFields = {
-  question: '題目',
-  answer: '參考答案',
-  explanation: '補充解釋',
-  series_id: '連續題組',
-  sequence: '題組順序',
-  status: '狀態',
-  external_id: '外部編號'
+  question: '题目',
+  answer: '参考答案',
+  explanation: '补充解释',
+  series_id: '连续题组',
+  sequence: '题组顺序',
+  status: '状态',
+  external_id: '外部编号'
 };
 export const quizRequired = ['question', 'answer'];
-export const catalogStates = {draft: '待審核', published: '已發佈', disabled: '已停用'};
+export const catalogStates = {draft: '待审核', published: '已发布', disabled: '已停用'};

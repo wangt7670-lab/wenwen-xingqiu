@@ -47,15 +47,15 @@ function workbookParts(bytes) {
   });
 }
 
-export async function readWorkbook(bytes) {
+export async function readWorkbook(bytes, schema) {
   let worksheet;
   try {
-    if(!bytes.length||bytes.length>workbookLimit) fail(400,'Excel 檔案上限為 2 MiB。');
+    if(!bytes.length||bytes.length>workbookLimit) fail(400,'Excel 文件上限为 2 MiB。');
     worksheet=parseWorksheet(await workbookParts(bytes));
   } catch {
-    fail(400,'無法讀取這份 .xlsx。請使用模板或 Excel 匯出格式，並檢查檔案大小。');
+    fail(400,'无法读取这份 .xlsx。请使用模板或 Excel 汇出格式，并检查文件大小。');
   }
-  try { return worksheetRows(worksheet); } catch (error) { fail(400,error.message); }
+  try { return worksheetRows(worksheet,schema); } catch (error) { fail(400,error.message); }
 }
 
 // This writer emits one plain-text worksheet in an uncompressed ZIP. Formula-like
@@ -97,8 +97,8 @@ function storeZip(parts) {
   return Buffer.concat([...files,directory,end]);
 }
 
-export function exportWorkbook(rows, worksheetTransform = value => value) {
-  const sheetRows = [Object.values(fields), ...rows.map(row => Object.keys(fields).map(key => row[key]))];
+export function exportWorkbook(rows, worksheetTransform = value => value, columns = fields, sheetName = '考考你') {
+  const sheetRows = [Object.values(columns), ...rows.map(row => Object.keys(columns).map(key => row[key]))];
   const sheet = sheetRows.map((row, index) => `<row r="${index+1}">${row.map((value, column) =>
     `<c r="${String.fromCharCode(65+column)}${index+1}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`).join('')}</row>`).join('');
   const sheets = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
@@ -107,7 +107,7 @@ export function exportWorkbook(rows, worksheetTransform = value => value) {
   return storeZip({
     '[Content_Types].xml': '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
     '_rels/.rels': `<Relationships xmlns="${packageRelationships}"><Relationship Id="rId1" Type="${relationships}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
-    'xl/workbook.xml': `<workbook xmlns="${sheets}" xmlns:r="${relationships}"><sheets><sheet name="考考你" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    'xl/workbook.xml': `<workbook xmlns="${sheets}" xmlns:r="${relationships}"><sheets><sheet name="${escapeXml(sheetName)}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
     'xl/_rels/workbook.xml.rels': `<Relationships xmlns="${packageRelationships}"><Relationship Id="rId1" Type="${relationships}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
     'xl/worksheets/sheet1.xml': worksheetTransform(`<worksheet xmlns="${sheets}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="3" width="40" customWidth="1"/><col min="4" max="7" width="18" customWidth="1"/></cols><sheetData>${sheet}</sheetData></worksheet>`)
   });

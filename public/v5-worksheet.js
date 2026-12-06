@@ -14,9 +14,9 @@ function xml(bytes,events) {
 
 const attribute=(tag,name)=>tag.attributes[name]?.value;
 const headerAliases = {
-  question:['問題','问题','题目'], answer:['答案','参考答案'],
-  explanation:['解釋','解析','解释','补充解释'], series_id:['连续题组'],
-  sequence:['顺序','順序','题组顺序'], status:['状态'], external_id:['外部编号']
+  question:['問題','问题','題目'], answer:['答案','參考答案'],
+  explanation:['解釋','解析','解释','補充解釋'], series_id:['連續題組'],
+  sequence:['顺序','順序','題組順序'], status:['狀態'], external_id:['外部編號']
 };
 
 export function parseWorksheet(parts) {
@@ -77,27 +77,28 @@ function canonicalHeader(value) {
   return typeof value==='string' ? value.trim().normalize('NFKC').replace(/\s+/gu,'') : '';
 }
 
-export function worksheetRows(worksheet) {
+export function worksheetRows(worksheet, schema = {fields, required, aliases:headerAliases}) {
+  const {fields,required,aliases = {}} = schema;
   const columns=new Map();
   for(const [index,cell] of worksheet.get(1)??[]) {
     const heading=canonicalHeader(cell);
     const key=Object.keys(fields).find(field=>field===heading.toLowerCase() ||
-      canonicalHeader(fields[field])===heading || headerAliases[field].includes(heading));
+      canonicalHeader(fields[field])===heading || aliases[field]?.includes(heading));
     if(!key)continue;
-    if(columns.has(key)) invalidWorksheet(`欄位重複。${fields[key]}`);
+    if(columns.has(key)) invalidWorksheet(`表头重复。${fields[key]}`);
     columns.set(key,index);
   }
   const missing=required.filter(key=>!columns.has(key)).map(key=>fields[key]);
-  if(missing.length) invalidWorksheet(`缺少必填欄位。${missing.join('、')}`);
+  if(missing.length) invalidWorksheet(`缺少必填字段。${missing.join('、')}`);
   const rows=[];
   for(const [number,row] of [...worksheet.entries()].sort(([a],[b])=>a-b)) {
     if(number===1)continue;
     const cells=[...columns].map(([key,index])=>[key,row.get(index)??null]);
     const unsupported=[...row.values()].some(value=>typeof value!=='string'&&typeof value!=='number');
     if(!unsupported&&cells.every(([,value])=>value==null||(typeof value==='string'&&!value.trim()))) continue;
-    if(rows.length===500) invalidWorksheet('每次可導入最多 500 筆。');
+    if(rows.length===500) invalidWorksheet('每次最多导入 500 条。');
     const invalid=cells.find(([,value])=>value!=null&&typeof value!=='string'&&typeof value!=='number');
-    if(unsupported) rows.push({row:number,error:invalid?`「${fields[invalid[0]]}」請使用純文字或數字。`:'請移除這一列的公式或不支援的儲存格。',
+    if(unsupported) rows.push({row:number,error:invalid?`「${fields[invalid[0]]}」请使用纯文本或数字。`:'请删除这行的公式或不支持的单元格。',
       content:Object.fromEntries(cells.filter(([,value])=>typeof value==='string'||typeof value==='number'))});
     else rows.push({row:number,content:Object.fromEntries(cells)});
   }

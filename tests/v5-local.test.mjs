@@ -19,7 +19,7 @@ test('a visitor can write, answer, reveal and save a question using browser stor
   const id = localInteract('custom', {question:'最想去哪裡？', answer:'月球'});
   assert.equal(board('home').unread, 1);
   assert.deepEqual(board('quiz').threads[0].snapshot, {question:'最想去哪裡？'});
-  assert.throws(() => localInteract('favorite', {thread_id:id, saved:true}), /無法執行/);
+  assert.throws(() => localInteract('favorite', {thread_id:id, saved:true}), /无法执行/);
 
   localInteract('answer', {thread_id:id, text:'火星'});
   assert.equal(board('home').unread, 0);

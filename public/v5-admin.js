@@ -1,7 +1,7 @@
 import { escape as html } from './studio.js';
 import { catalogStates, quizFields, quizRequired } from './v5-fields.js';
 
-const statusLabel = {new:'新增', updated:'更新', duplicate:'重複', error:'格式錯誤'};
+const statusLabel = {new:'新增', updated:'更新', duplicate:'重复', error:'格式错误'};
 const selectable = row => row.status === 'new';
 
 function saveDownload(blob, filename) {
@@ -28,36 +28,34 @@ function controls(item = {}, editingCatalog = false) {
   }).join('');
 }
 
-export async function openAdmin(root, call, refresh, legacyRows = []) {
+export function openAdmin(root, call, refresh, legacyRows = []) {
   let preview = null;
   let catalog = [];
   let intake = 0;
   const pages = Math.ceil(legacyRows.length/500);
-  root.innerHTML = `<h2>共享題庫管理</h2>
+  root.innerHTML = `<h2>共享题库管理</h2>
     <div class="v5-tools">
-      <button class="button subtle" type="button" data-intake="file">匯入 Excel / CSV</button>
-      <button class="button subtle" type="button" data-intake="paste">批量貼上文字</button>
-      ${pages ? '<button class="button subtle" type="button" data-intake="legacy">帶入本機舊題</button>' : ''}
+      ${pages ? '<button class="button subtle" type="button" data-intake="legacy">带入本机旧题</button>' : ''}
     </div>
     <form data-source="file" hidden>
-      <label class="field">選擇題庫檔案（.xlsx 或 CSV UTF-8，最多 500 題）<input type="file" name="file" accept=".xlsx,.csv" required></label>
-      <div class="v5-tools"><button class="button primary">預覽匯入</button>
-        <button class="button ghost" type="button" data-template>下載標準 Excel 範本</button></div>
+      <label class="field">选择题库文件（.xlsx 或 CSV UTF-8，最多 500 题）<input type="file" name="file" accept=".xlsx,.csv" required></label>
+      <div class="v5-tools"><button class="button primary">预览导入</button>
+        <button class="button ghost" type="button" data-template>下载标准 Excel 范本</button></div>
     </form>
     <form data-source="paste" hidden>
-      <label class="field">每題可加編號，答案另起一行並以「答案：」開頭<textarea name="paste" rows="7" maxlength="500000"
-        placeholder="1. 狐狸為甚麼經常摔跤？&#10;答案：因為牠腳滑。" required></textarea></label>
-      <button class="button primary">解析並預覽</button>
+      <label class="field">每题可加编号，答案另起一行并以「答案：」开头<textarea name="paste" rows="7" maxlength="500000"
+        placeholder="1. 狐狸为甚么经常摔跤？&#10;答案：因为牠脚滑。" required></textarea></label>
+      <button class="button primary">解析并预览</button>
     </form>
-    ${pages ? `<form data-source="legacy" hidden><p>這個瀏覽器有 ${legacyRows.length} 道舊題。匯入後原有本機題目與作答紀錄仍可使用。</p>
-      <label class="field">選擇批次<select name="page">${Array.from({length:pages},(_,index)=>
-        `<option value="${index}">第 ${index*500+1}–${Math.min((index+1)*500,legacyRows.length)} 題</option>`).join('')}</select></label>
-      <button class="button primary">預覽本機舊題</button></form>` : ''}
+    ${pages ? `<form data-source="legacy" hidden><p>这个浏览器有 ${legacyRows.length} 道旧题。导入后原有本机题目与作答纪录仍可使用。</p>
+      <label class="field">选择批次<select name="page">${Array.from({length:pages},(_,index)=>
+        `<option value="${index}">第 ${index*500+1}–${Math.min((index+1)*500,legacyRows.length)} 题</option>`).join('')}</select></label>
+      <button class="button primary">预览本机旧题</button></form>` : ''}
     <p data-admin-status role="status"></p><div data-preview-result></div>
-    <details class="v5-edit"><summary data-catalog-summary>查看題庫</summary>
-      <label class="field">搜尋題目或外部編號<input data-filter type="search"></label>
-      <div class="v5-tools"><button class="button subtle" type="button" data-disable>停用所選</button>
-        <button class="button ghost" type="button" data-export>匯出 Excel 備份</button></div>
+    <details class="v5-edit"><summary data-catalog-summary>查看题库</summary>
+      <label class="field">搜寻题目或外部编号<input data-filter type="search"></label>
+      <div class="v5-tools"><button class="button subtle" type="button" data-disable>停用所选</button>
+        <button class="button ghost" type="button" data-export>导出 Excel 备份</button></div>
       <div data-current></div>
     </details>`;
 
@@ -87,11 +85,11 @@ export async function openAdmin(root, call, refresh, legacyRows = []) {
   async function loadCatalog() {
     catalog = await call('/quiz/catalog');
     if (!stillOpen()) return;
-    root.querySelector('[data-catalog-summary]').textContent = `查看題庫（${catalog.length} 題）`;
+    root.querySelector('[data-catalog-summary]').textContent = `查看题库（${catalog.length} 题）`;
     renderCatalog();
   }
 
-  async function saved(message = '題庫已更新。') {
+  async function saved(message = '题库已更新。') {
     await Promise.all([loadCatalog(),refresh()]);
     report(message);
   }
@@ -100,12 +98,12 @@ export async function openAdmin(root, call, refresh, legacyRows = []) {
     const needle = filter.value.trim().toLocaleLowerCase();
     const shown = catalog.filter(item => [item.question,item.external_id].some(value => value?.toLocaleLowerCase().includes(needle)));
     current.innerHTML = shown.length ? shown.map(item => `<div class="v5-edit">
-      <label><input type="checkbox" data-select value="${html(item.id)}"> 選取「${html(item.question)}」</label>
-      <details><summary>編輯 · ${html(catalogStates[item.status])}</summary>
+      <label><input type="checkbox" data-select value="${html(item.id)}"> <span class="v5-question">${html(item.question)}</span></label>
+      <details><summary>编辑 · ${html(catalogStates[item.status])}</summary>
         <form data-id="${html(item.id)}">${controls(item,true)}<div class="v5-tools">
-          <button class="button primary">儲存</button>
-          <button type="button" class="button danger" data-archive>從題庫刪除</button>
-        </div></form></details></div>`).join('') : '<p>暫時沒有符合的題目。</p>';
+          <button class="button primary">储存</button>
+          <button type="button" class="button danger" data-archive>从题库删除</button>
+        </div></form></details></div>`).join('') : '<p>暂时没有符合的题目。</p>';
     for (const form of current.querySelectorAll('form')) {
       const item = shown.find(row => row.id === form.dataset.id);
       const edit = async (action, content) => {
@@ -114,7 +112,7 @@ export async function openAdmin(root, call, refresh, legacyRows = []) {
       };
       bindAction(form,() => edit('edit',Object.fromEntries(new FormData(form))),'submit');
       bindAction(form.querySelector('[data-archive]'),async () => {
-        if (window.confirm('要從題庫刪除這道題嗎？已送出的題目及回答會保留。')) await edit('archived');
+        if (window.confirm('要从题库删除这道题吗？已送出的题目及回答会保留。')) await edit('archived');
       });
     }
   }
@@ -122,15 +120,15 @@ export async function openAdmin(root, call, refresh, legacyRows = []) {
   const checked = () => new Set([...result.querySelectorAll('[data-pick]:checked')].map(input=>Number(input.value)));
   const toInput = entry => ({row:entry.row,content:entry.content,
     ...(entry.status === 'error' && entry.note ? {error:entry.note} : {})});
-  const gapMessage = gap => `「${gap}」題組須從第 1 題連續排列。請核對順序或取消勾選該組。`;
+  const gapMessage = gap => `「${gap}」题组须从第 1 题连续排列。请核对顺序或取消勾选该组。`;
 
   function showPreview(data, selected) {
     preview = data;
     const count = data.rows.length;
-    result.innerHTML = `<p><strong>解析 ${count} 題 · 新增 ${data.added} · 重複 ${data.duplicates} · 格式錯誤 ${data.errors}</strong></p>
+    result.innerHTML = `<p><strong>解析 ${count} 题 · 新增 ${data.added} · 重复 ${data.duplicates} · 格式错误 ${data.errors}</strong></p>
       ${data.series_gap ? `<p>${html(gapMessage(data.series_gap))}</p>` : ''}
-      <div class="v5-tools"><button type="button" class="button subtle" data-select-all>全選新增題</button>
-        <button type="button" class="button subtle" data-select-none>取消全選</button></div>
+      <div class="v5-tools"><button type="button" class="button subtle" data-select-all>全选新增题</button>
+        <button type="button" class="button subtle" data-select-none>取消全选</button></div>
       <div class="v5-scroll">${data.rows.map(row=>{
         const available = selectable(row);
         const pick = available && (!selected || selected.has(row.row));
@@ -138,21 +136,21 @@ export async function openAdmin(root, call, refresh, legacyRows = []) {
         return `<article class="v5-import-row">
           <label><input type="checkbox" value="${html(row.row)}" data-pick ${available ? '' : 'disabled'} ${pick ? 'checked' : ''}>
             第 ${html(row.row)} 列 · ${html(statusLabel[row.status])}</label>
-          <p><strong>${html(card.question || '缺少題目')}</strong></p>
+          <p class="v5-question">${html(card.question || '缺少题目')}</p>
           <p class="v5-text">${html(card.answer || '缺少答案')}</p>
-          ${card.series_id ? `<p>${html(card.series_id)} · 第 ${html(card.sequence)} 題</p>` : ''}
+          ${card.series_id ? `<p>${html(card.series_id)} · 第 ${html(card.sequence)} 题</p>` : ''}
           ${row.note ? `<p>${html(row.note)}</p>` : ''}
-          ${row.status === 'error' ? `<details><summary>修改這一列</summary>
-            <form data-edit-row="${html(row.row)}">${controls(card,true)}<button class="button subtle">儲存修改並重驗</button></form>
+          ${row.status === 'error' ? `<details><summary>修改这一列</summary>
+            <form data-edit-row="${html(row.row)}">${controls(card,true)}<button class="button subtle">储存修改并重验</button></form>
           </details>` : ''}
         </article>`;
       }).join('')}</div>
-      <button type="button" class="button primary" data-commit>確認匯入</button>`;
+      <button type="button" class="button primary" data-commit>确认导入</button>`;
     const commit = result.querySelector('[data-commit]');
     const updateButton = () => {
       const total = checked().size;
       commit.disabled = !total;
-      commit.textContent = total ? `確認匯入 ${total} 題` : '確認匯入';
+      commit.textContent = total ? `确认导入 ${total} 题` : '确认导入';
     };
     result.onchange = updateButton;
     updateButton();
@@ -172,7 +170,7 @@ export async function openAdmin(root, call, refresh, legacyRows = []) {
         if (!stillOpen() || preview !== original) return;
         selectedRows.add(row);
         showPreview(updated,selectedRows);
-        report('已重新驗證這批題目。');
+        report('已重新验证这批题目。');
       },'submit');
     }
     bindAction(commit,async ()=>{
@@ -188,19 +186,18 @@ export async function openAdmin(root, call, refresh, legacyRows = []) {
       }
       result.replaceChildren();
       preview = null;
-      await saved(`已匯入 ${imported.added} 題到共享題庫。`);
+      await saved(`已导入 ${imported.added} 题到共享题库。`);
     });
   }
 
-  for (const mode of root.querySelectorAll('[data-intake]')) {
-    mode.addEventListener('click',()=>{
-      intake++;
-      preview = null;
-      result.replaceChildren();
-      report('');
-      for (const form of root.querySelectorAll('[data-source]')) form.hidden = form.dataset.source !== mode.dataset.intake;
-    });
+  function selectSource(mode) {
+    intake++;
+    preview = null;
+    result.replaceChildren();
+    report('');
+    for (const form of root.querySelectorAll('[data-source]')) form.hidden = form.dataset.source !== mode;
   }
+  root.querySelector('[data-intake="legacy"]')?.addEventListener('click',()=>selectSource('legacy'));
 
   for (const form of root.querySelectorAll('[data-source]')) {
     bindAction(form,async ()=>{
@@ -212,7 +209,7 @@ export async function openAdmin(root, call, refresh, legacyRows = []) {
       } else {
         const selected = form.elements.file?.files[0];
         if (form.dataset.source === 'file' && (!selected || selected.size > 2*1024*1024 || !/\.(xlsx|csv)$/i.test(selected.name))) {
-          throw new Error('請選擇 2 MiB 以內的 .xlsx 或 .csv 檔案。');
+          throw new Error('请选择 2 MiB 以内的 .xlsx 或 .csv 文件。');
         }
         const body = selected ?? new Blob([form.elements.paste.value],{type:'text/plain'});
         const filename = selected ? (/\.csv$/i.test(selected.name) ? 'workbook.csv' : 'workbook.xlsx') : 'pasted.txt';
@@ -220,7 +217,7 @@ export async function openAdmin(root, call, refresh, legacyRows = []) {
       }
       if (!stillOpen() || request !== intake) return;
       showPreview(data);
-      report(data.rows.length ? '勾選要匯入的新增題。' : '沒有找到可預覽的題目。');
+      report(data.rows.length ? '勾选要导入的新增题。' : '没有找到可预览的题目。');
     },'submit');
   }
 
@@ -228,7 +225,7 @@ export async function openAdmin(root, call, refresh, legacyRows = []) {
   bindAction(root.querySelector('[data-disable]'),async () => {
     const ids = new Set([...current.querySelectorAll('[data-select]:checked')].map(el => el.value));
     const items = catalog.filter(item => ids.has(item.id)).map(({id,version}) => ({id,version}));
-    if (!items.length) throw Error('請先選取要停用的題目。');
+    if (!items.length) throw Error('请先选取要停用的题目。');
     await call('/catalog-status',{json:{items,status:'disabled'}});
     await saved();
   });
@@ -236,5 +233,6 @@ export async function openAdmin(root, call, refresh, legacyRows = []) {
     saveDownload(await call('/quiz/export',{blob:true}),'wenwen-quiz-backup.xlsx'));
   bindAction(root.querySelector('[data-template]'),async () =>
     saveDownload(await call('/quiz/template',{blob:true}),'wenwen-quiz-template.xlsx'));
-  await loadCatalog();
+  void loadCatalog().catch(error=>report(error.message));
+  return selectSource;
 }

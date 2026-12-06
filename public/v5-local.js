@@ -12,7 +12,7 @@ function writeLocal(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    throw new Error('無法在這個瀏覽器儲存，請確認瀏覽器允許儲存網站資料。');
+    throw new Error('无法在这个浏览器储存，请确认浏览器允许储存网站资料。');
   }
 }
 
@@ -48,7 +48,7 @@ export function localBoard({mode, before, thread, search}) {
     return [item.snapshot.question, item.response].some(value => value?.toLocaleLowerCase().includes(term));
   });
   return {
-    me:localPlayer, members:{[localPlayer]:'此裝置'}, role:'local', ready:true,
+    me:localPlayer, members:{[localPlayer]:'此装置'}, role:'local', ready:true,
     catalogCount:catalog.questions.length, drawCount:remainingQuestions(catalog,threads).length,
     unread:threads.filter(item => item.status === 'sent').length,
     threads:page.slice(0,30).map(item => {
@@ -78,9 +78,9 @@ export function localInteract(action, args) {
     if (action === 'draw') {
       const remaining = remainingQuestions(catalog,threads);
       card = remaining[Math.floor(Math.random()*remaining.length)];
-      if (!card) throw new Error('這輪題目已抽完，請重開一輪。');
+      if (!card) throw new Error('这轮题目已抽完，请重开一轮。');
     }
-    const question = required(card.question, '請先寫下題目。');
+    const question = required(card.question, '请先写下题目。');
     thread = {
       id:crypto.randomUUID(), sender:localPlayer, recipient:localPlayer, status:'sent',
       sent_at:new Date().toISOString(), favorite:false, unread:false, messages:[],
@@ -91,16 +91,16 @@ export function localInteract(action, args) {
     threads.push(thread);
     threads.sort((left,right) => right.sent_at.localeCompare(left.sent_at) || right.id.localeCompare(left.id));
   } else if (!thread) {
-    throw new Error('找不到這道題。');
+    throw new Error('找不到这道题。');
   } else if (action === 'answer' && thread.status === 'sent') {
-    thread.response = required(args.text, '請先寫下答案。');
+    thread.response = required(args.text, '请先写下答案。');
     thread.status = 'answered';
   } else if (action === 'favorite' && thread.status === 'answered') {
     thread.favorite = Boolean(args.saved);
   } else if (action === 'comment' && thread.status === 'answered') {
-    thread.messages.push({author:localPlayer, body:required(args.text, '請先寫下留言。')});
+    thread.messages.push({author:localPlayer, body:required(args.text, '请先写下留言。')});
   } else {
-    throw new Error('這道題目前無法執行此操作。');
+    throw new Error('这道题目前无法执行此操作。');
   }
   writeLocal(storageKey,threads);
   return thread.id;

@@ -42,6 +42,7 @@ test('V5 migration, fixed membership, private snapshots, series, imports, archiv
   await db.exec(await migration('migrations/20261206062039_quiz_catalog_review.sql'));
   await db.exec(await migration('migrations/20261206063450_quiz_atomic_draw.sql'));
   await db.exec(await migration('migrations/20261206063947_quiz_series_pause.sql'));
+  await db.exec(await migration('migrations/20261206071846_stage_games.sql'));
   assert.deepEqual((await db.query('select * from public.quiz_rooms')).rows,legacyBefore);
   assert.equal((await db.query('select title from public.quiz_documents')).rows[0].title,'仍保留的文件');
   assert.equal((await db.query("select public from storage.buckets where id='wenwen-documents-v4'")).rows[0].public,false);
@@ -194,6 +195,34 @@ test('V5 migration, fixed membership, private snapshots, series, imports, archiv
     assert.deepEqual(archive.archive,[{answer:'舊參考',created_at:123,explanation:null,question:'V4 歷史',response:'舊回答'}]);
     assert.equal(JSON.stringify(archive).includes('old-token'),false);
     assert.deepEqual((await db.query('select * from public.quiz_rooms')).rows,legacyBefore);
+  });
+
+  await t.test('stage keeps private works off the server and allows only pair members to play or view shared records', async () => {
+    const open = (user, action, id=null, revision=null, value=null)=>
+      client(user,'select quiz_v5_stage($1,$2,$3,$4) as out',[action,id,revision,value]);
+    const library = (user,rows)=>client(user,'select quiz_v5_stage_cards($1) as out',[rows === null ? null : JSON.stringify(rows)]);
+    const card = {game:'story',type:'opening',text:'一个可用的开场'};
+    await assert.rejects(library(member,[card]),failure('PT403'));
+    assert.equal((await library(admin,[card])).added,1);
+    assert.equal((await library(admin,[card])).added,0);
+    assert.deepEqual(await library(member,null),[card]);
+    assert.deepEqual(await open(admin,'list'),[]);
+    const id = randomUUID();
+    const value = {game:'story',plan:[{label:'one'},{label:'two'},{label:'three'}],turns:[]};
+    await open(admin,'start',id,null,value);
+    await assert.rejects(open(stranger,'get',id),failure('PT403'));
+    await assert.rejects(open(member,'turn',id,0,{text:'抢跑'}),failure('PT409'));
+    await open(admin,'turn',id,0,{text:'开场'});
+    await assert.rejects(open(admin,'turn',id,0,{text:'过时提交'}),failure('PT409'));
+    await open(member,'turn',id,1,{text:'意外'});
+    const done = await open(admin,'turn',id,2,{text:'结局'});
+    assert.equal(done.revision,3);
+    assert.equal((await open(member,'get',id)).value.turns.at(-1).text,'结局');
+    const publishedId = randomUUID();
+    await open(admin,'share',publishedId,null,done.value);
+    assert.equal((await open(member,'get',publishedId)).kind,'share');
+    await assert.rejects(open(member,'turn',publishedId,0,{text:'编辑他人作品'}),failure('PT409'));
+    await assert.rejects(client(member,'select * from quiz_v5_stage_items'),failure('42501'));
   });
 
   await t.test('removing the auth session rejects the old access token before JWT expiry', async () => {

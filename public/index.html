@@ -1,62 +1,67 @@
 <!doctype html>
-<html lang="zh-HK">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>問問星球</title>
+  <title>问问星球</title>
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./v5.css">
 </head>
 <body>
   <div class="app">
     <header class="topbar">
-      <a class="identity v5-brand" href="./"><span class="brand-logo" aria-hidden="true"><span class="orbit-star">✦</span><span class="orb-core"></span></span><strong>問問星球</strong></a>
-      <button type="button" class="button subtle" id="sign-out" hidden>離開雙人空間</button>
+      <a class="identity v5-brand" href="./"><span class="brand-logo" aria-hidden="true"><span class="orbit-star">✦</span><span class="orb-core"></span></span><strong>问问星球</strong></a>
+      <button type="button" class="button subtle" id="sign-out" hidden>离开双人空间</button>
     </header>
     <main>
       <p id="v5-status" role="status" hidden></p>
       <div class="v5-connection" id="v5-connection" hidden>
         <p id="v5-connection-message" role="status"></p>
-        <button type="button" class="button subtle" id="v5-retry" hidden>重新連線</button>
+        <button type="button" class="button subtle" id="v5-retry" hidden>重新连线</button>
       </div>
       <section id="v5-app">
         <div id="v5-home">
           <section class="side-card v5-inbox">
-            <h2>待處理信箱</h2><span id="v5-unread" class="round-tag"></span>
+            <h2>待处理信箱</h2><span id="v5-unread" class="round-tag"></span>
             <div id="v5-inbox"></div>
           </section>
-          <nav class="v5-overview" aria-label="主要模組">
-            <button type="button" class="category-card" data-screen="quiz"><span class="cat-icon" aria-hidden="true">💌</span><b>考考你</b><small id="v5-quiz-subtitle">隨機抽題、輪流作答</small></button>
-            <button type="button" class="category-card" data-screen="performance"><span class="cat-icon" aria-hidden="true">🎙</span><b>請開始你的表演</b><small>故事、幽默、演講</small></button>
+          <nav class="v5-overview" aria-label="主要模组">
+            <button type="button" class="category-card" data-screen="quiz"><span class="cat-icon" aria-hidden="true">💌</span><b>考考你</b><small id="v5-quiz-subtitle">随机抽题、轮流作答</small></button>
+            <button type="button" class="category-card" data-screen="performance"><span class="cat-icon" aria-hidden="true">🎙</span><b>请开始你的表演</b><small>故事、幽默、演讲</small></button>
           </nav>
-          <nav class="v5-tools" aria-label="紀錄">
-            <button type="button" class="button subtle" data-screen="favorites">我們的收藏庫</button>
-            <button type="button" class="button subtle" data-screen="archive" hidden>V4 歷史問答</button>
+          <nav class="v5-tools" aria-label="纪录">
+            <button type="button" class="button subtle" data-screen="favorites">我们的收藏库</button>
+            <button type="button" class="button subtle" data-screen="archive" hidden>V4 历史问答</button>
           </nav>
           <section class="hero v5-hero">
             <div class="hero-copy">
-              <h1>距離很遠，<br><em>好奇心</em>卻可以很近。</h1>
+              <h1>距离很远，<br><em>好奇心</em>却可以很近。</h1>
               <p id="v5-greeting"></p>
             </div>
             <div class="hero-art" aria-hidden="true"><div class="dotted-orbit"></div><div class="planet-1"><div class="planet-face"><i></i><i></i><span></span></div></div><div class="planet-2"><div class="planet-face"><i></i><i></i><span></span></div></div><div class="float-heart">♥</div></div>
           </section>
         </div>
         <section id="v5-module" hidden>
-          <button class="link-button" type="button" data-screen="home">← 首頁</button>
+          <button class="link-button" type="button" data-screen="home">← 首页</button>
           <div class="section-heading"><h1 id="v5-module-title"></h1></div>
           <div id="v5-compose" class="feature-card"></div>
-          <p><button class="button subtle" id="v5-admin-toggle" type="button" aria-controls="v5-admin" aria-expanded="false" hidden>管理題庫</button></p>
-          <section id="v5-admin" class="feature-card" aria-label="題庫管理" hidden></section>
+          <section id="v5-stage" hidden></section>
+          <div class="v5-tools v5-admin-entry" id="v5-admin-entry" hidden>
+            <button class="button primary" type="button" data-open-intake="file" aria-controls="v5-admin">导入 Excel / CSV</button>
+            <button class="button subtle" type="button" data-open-intake="paste" aria-controls="v5-admin">批量粘贴文字</button>
+            <button class="button subtle" id="v5-admin-toggle" type="button" aria-controls="v5-admin" aria-expanded="false">管理题库</button>
+          </div>
+          <section id="v5-admin" class="feature-card" aria-label="题库管理" hidden></section>
           <form id="v5-search" class="v5-tools" hidden>
-            <label class="field">搜尋問答<input type="search" name="search" maxlength="100"></label>
-            <button type="submit" class="button subtle">搜尋</button>
+            <label class="field">搜寻问答<input type="search" name="search" maxlength="100"></label>
+            <button type="submit" class="button subtle">搜寻</button>
           </form>
           <div id="v5-thread-list" class="v5-threads"></div>
           <div id="v5-pagination" class="planet-actions"></div>
         </section>
       </section>
     </main>
-    <footer>問問星球 · 把每一次提問，變成靠近彼此的理由。</footer>
+    <footer>问问星球 · 把每一次提问，变成靠近彼此的理由。</footer>
   </div>
   <script type="module" src="./v5.js"></script>
 </body>

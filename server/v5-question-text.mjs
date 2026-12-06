@@ -11,9 +11,9 @@ export function parseQuestionText(source) {
   function finish() {
     if (!entry) return;
     const content = Object.fromEntries(Object.entries(entry.content).map(([key,value])=>[key,value.trim()]));
-    const error = !content.question ? '缺少題目。' : !content.answer ? '缺少答案，請加上「答案：」。' : entry.error;
+    const error = !content.question ? '缺少题目。' : !content.answer ? '缺少答案，请加上「答案：」。' : entry.error;
     rows.push({row:entry.row, content, ...(error ? {error} : {})});
-    if (rows.length > 500) throw new Error('每次可匯入最多 500 筆題目。');
+    if (rows.length > 500) throw new Error('每次最多导入 500 道题。');
   }
   for (const [index, original] of source.split(/\r\n|\n|\r/u).entries()) {
     const line = original.trim();
@@ -35,7 +35,7 @@ export function parseQuestionText(source) {
       }
     }
     if (answer) {
-      if (section === 'answer' || entry.content.answer) entry.error = '同一題出現多個「答案」標記，請核對。';
+      if (section === 'answer' || entry.content.answer) entry.error = '同一题出现多个「答案」标记，请核对。';
       section = 'answer';
       entry.content.answer += (entry.content.answer ? '\n' : '') + answer[1];
     } else if (explanation) {

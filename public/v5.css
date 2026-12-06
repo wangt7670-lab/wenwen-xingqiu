@@ -24,7 +24,10 @@
 .v5-import-row p { margin:5px 0; overflow-wrap:anywhere; }
 .v5-threads { display:grid; gap:12px; }
 .v5-thread,.v5-version { background:#fff; border:1px solid #ece9ed; border-radius:18px; padding:16px; overflow-wrap:anywhere; }
-.v5-thread summary { cursor:pointer; font-weight:850; }
+.v5-thread summary { cursor:pointer; font-weight:400; }
+.v5-thread summary .v5-muted { font-size:.86rem; }
+.v5-question, #v5-app .v5-question { font-family:inherit; font-size:1rem; font-weight:400; line-height:1.65; letter-spacing:normal; }
+.v5-admin-entry { margin:12px 0; }
 .v5-version { margin-block:12px; background:#faf7ff; }
 .v5-text { white-space:pre-wrap; }
 .v5-scroll { overflow:auto; max-height:28rem; }
@@ -40,3 +43,26 @@
   .v5-thread,.v5-version { padding:12px; }
   .v5-overview .category-card { min-width:0; padding:12px; text-align:left; }
 }
+
+.stage-status:empty { display:none; }
+.stage-status { background:#f4efff; border-radius:12px; padding:10px 14px; }
+.stage-modes,.stage-settings,.stage-row { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+.stage-settings { margin:12px 0; }
+.stage-settings select { margin-left:6px; }
+.stage-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:12px 0 16px; }
+.stage-grid .stage-card { min-height:96px; display:grid; align-content:center; gap:5px; padding:14px; text-align:left; }
+.stage-card b { font-size:1rem; }
+.stage-card small { line-height:1.5; }
+.stage-panel { background:#fff; border:1px solid var(--line); border-radius:18px; padding:16px; margin:12px 0; min-width:0; overflow-wrap:anywhere; }
+.stage-panel h2,.stage-panel h3 { margin:0; }
+.stage-row { justify-content:space-between; }
+.stage-progress,.stage-hint,.stage-events { background:#f4efff; color:#4d3d83; border-radius:12px; padding:8px 12px; }
+.stage-setting,.stage-events { list-style:none; margin:10px 0; padding-left:12px; }
+.stage-setting li,.stage-events li { padding:5px 0; }
+.stage-play audio { width:min(100%,420px); margin-top:8px; }
+.stage-replay { border-top:1px solid var(--line); margin-top:16px; padding-top:12px; }
+.stage-replay article { margin-top:12px; }
+.stage-list-item { display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%; min-height:44px; margin-top:5px; padding:6px 8px; background:#f8f6fe; border:0; border-radius:8px; text-align:left; font:inherit; cursor:pointer; }
+.stage-list-item span:last-child,.stage-card-types { color:#655f72; font-size:.85rem; }
+.stage-panel [data-card-preview] { max-height:300px; overflow:auto; }
+#v5-stage button { min-height:40px; }

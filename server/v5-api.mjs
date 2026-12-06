@@ -1,12 +1,17 @@
 import { createHash } from 'node:crypto';
+import { Converter } from 'opencc-js/t2cn';
 import { backendConfig } from './deployment.mjs';
 import { fail, readBody, readBytes } from './http.mjs';
 import { exportWorkbook, readWorkbook, workbookLimit } from './v5-excel.mjs';
 import { readCsv } from '../public/v5-csv.js';
 import { quizFields } from '../public/v5-fields.js';
 import { parseQuestionText } from './v5-question-text.mjs';
+import { handleStage } from './v5-stage.mjs';
 
 const headers = {'cache-control':'private, no-store', 'x-content-type-options':'nosniff'};
+const simplified = Converter({from:'hk',to:'cn'});
+export const v5SystemText = value => simplified(String(value ?? '')).replaceAll('汇入','导入')
+  .replaceAll('汇出','导出').replaceAll('登入','登录').replaceAll('档案','文件');
 const json = value => Response.json(value, {headers});
 const xlsx = (rows, filename) => new Response(exportWorkbook(rows), {headers:{
   ...headers, 'content-type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -15,13 +20,13 @@ const xlsx = (rows, filename) => new Response(exportWorkbook(rows), {headers:{
 
 function publicConfig() {
   const {url, publishable} = backendConfig();
-  if (!url || !publishable) fail(503, '此環境尚未設定 V5 登入服務。');
+  if (!url || !publishable) fail(503, '此环境尚未设定 V5 登入服务。');
   return {url:new URL(url).origin, publishable};
 }
 
 function dbFor(request, config) {
   const bearer = request.headers.get('authorization') ?? '';
-  if (!/^Bearer [\w.-]{20,4096}$/.test(bearer)) fail(401, '請先登入。');
+  if (!/^Bearer [\w.-]{20,4096}$/.test(bearer)) fail(401, '请先登入。');
   return async (name, args = {}) => {
     let response;
     try {
@@ -31,15 +36,22 @@ function dbFor(request, config) {
         body:JSON.stringify(args)
       });
     } catch {
-      fail(503, '暫時無法連線至 Supabase，請稍後重試。');
+      fail(503, '暂时无法连线至 Supabase，请稍后重试。');
     }
-    if (response.ok) return response.status === 204 ? null : response.json();
+    if (response.ok) {
+      if (response.status === 204) return null;
+      const result = await response.json();
+      if (name==='quiz_v5_import' && Array.isArray(result?.rows)) {
+        result.rows = result.rows.map(row=>({...row,note:v5SystemText(row.note)}));
+      }
+      return result;
+    }
     const data = await response.json().catch(() => ({}));
-    if (/^PT(400|401|403|404|409)$/.test(data.code)) fail(Number(data.code.slice(2)), data.message);
-    if (response.status === 401) fail(401, '登入已過期，請重新登入。');
-    if (response.status === 403) fail(403, '此操作需要私人空間或管理員權限。');
-    if (response.status === 400) fail(400, '請檢查輸入格式。');
-    fail(503, '資料服務暫時無法使用。');
+    if (/^PT(400|401|403|404|409)$/.test(data.code)) fail(Number(data.code.slice(2)), v5SystemText(data.message));
+    if (response.status === 401) fail(401, '登入已过期，请重新登入。');
+    if (response.status === 403) fail(403, '此操作需要私人空间或管理员权限。');
+    if (response.status === 400) fail(400, '请检查输入格式。');
+    fail(503, '资料服务暂时无法使用。');
   };
 }
 
@@ -48,6 +60,7 @@ export async function handleV5(request, path) {
   const {method} = request;
   if (method === 'GET' && path === '/api/v5/config') return json(config);
   const db = dbFor(request, config);
+  if (path === '/api/v5/stage' || path.startsWith('/api/v5/stage/')) return handleStage(request,path,db,json);
   if (method === 'GET' && path === '/api/v5/board') {
     const query = new URL(request.url).searchParams;
     const board = await db('quiz_v5_board', {
@@ -93,15 +106,15 @@ export async function handleV5(request, path) {
   if (method === 'POST' && ['/api/v5/quiz/preview','/api/v5/quiz/publish'].includes(path)) {
     await db('quiz_v5_role', {require_admin:true});
     const format = /\.(xlsx|csv|txt)$/i.exec(request.headers.get('x-v5-filename') ?? '')?.[1].toLowerCase();
-    if (!format) fail(400, '請選擇 .xlsx 或 .csv 檔案。');
+    if (!format) fail(400, '请选择 .xlsx 或 .csv 文件。');
     const resolution = request.headers.get('x-v5-resolution') ?? 'skip';
-    if (!['skip','overwrite'].includes(resolution)) fail(400, '請選擇重複外部編號的處理方式。');
+    if (!['skip','overwrite'].includes(resolution)) fail(400, '请选择重复外部编号的处理方式。');
     const bytes = await readBytes(request, workbookLimit);
     const digest = createHash('sha256').update(format).update('\0').update(resolution).update('\0').update(bytes).digest('hex');
     const publishing = path.endsWith('/publish');
     const revision = request.headers.get('x-v5-revision');
     if (publishing && (request.headers.get('x-v5-preview') !== digest || !/^\d{1,15}$/.test(revision ?? ''))) {
-      fail(409, '檔案或匯入選項已變更，請重新預覽。');
+      fail(409, '文件或导入选项已变更，请重新预览。');
     }
     const rows = defaultPublished(await readQuestions(bytes,format));
     const result = await db('quiz_v5_import', {p_rows:rows, p_publish:publishing, p_resolution:resolution,
@@ -116,11 +129,11 @@ export async function handleV5(request, path) {
     const args = {p_rows:normalized,p_publish:false,p_resolution:'skip',p_revision:null,p_digest:digest};
     const reviewed = await db('quiz_v5_import',args);
     if (path.endsWith('batch-preview')) return json(reviewed);
-    if (!Number.isSafeInteger(revision) || revision !== reviewed.revision) fail(409,'題庫已更新，請重新預覽。');
+    if (!Number.isSafeInteger(revision) || revision !== reviewed.revision) fail(409,'题库已更新，请重新预览。');
     if (reviewed.series_gap || reviewed.errors || reviewed.duplicates) return json({...reviewed, committed:false});
     return json({...await db('quiz_v5_import',{...args,p_publish:true,p_revision:revision}),committed:true});
   }
-  fail(404, '找不到 V5 路徑。');
+  fail(404, '找不到 V5 路径。');
 }
 
 async function readQuestions(bytes, format) {
@@ -138,13 +151,13 @@ function defaultPublished(rows) {
 
 function batchRows(rows) {
   if (!Array.isArray(rows) || rows.length > 500 ||
-      new Set(rows.map(row=>row?.row)).size !== rows.length) fail(400,'每次可匯入最多 500 筆，來源列號須唯一。');
+      new Set(rows.map(row=>row?.row)).size !== rows.length) fail(400,'每次可导入最多 500 笔，来源列号须唯一。');
   return rows.map(row=>{
     if (!Number.isSafeInteger(row?.row) || row.row < 1 || !row.content ||
-        typeof row.content !== 'object' || Array.isArray(row.content)) fail(400,'題目或列號格式無效。');
+        typeof row.content !== 'object' || Array.isArray(row.content)) fail(400,'题目或列号格式无效。');
     const content = Object.fromEntries(Object.keys(quizFields).map(key=>{
       const value = row.content[key] ?? '';
-      if (typeof value !== 'string' && typeof value !== 'number') fail(400,`第 ${row.row} 列有不支援的欄位值。`);
+      if (typeof value !== 'string' && typeof value !== 'number') fail(400,`第 ${row.row} 列有不支援的栏位值。`);
       return [key,value];
     }));
     return {row:row.row,content,...(typeof row.error === 'string' && row.error ? {error:row.error.slice(0,200)} : {})};

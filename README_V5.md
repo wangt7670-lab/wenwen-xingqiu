@@ -106,3 +106,10 @@ commit;
 首次核對映射後，重跑時只執行 `quiz_v5_copy_room`。正式資料保留、盤點與備份由有現有專案權限的維護者於切換前完成。回滾時恢復 V4 發佈版本，保留 V5 資料表及兩批備份，並在恢復 V4 排程前核對舊文件保留安排。
 
 Supabase 設定參考 [產生專用連結](https://supabase.com/docs/reference/javascript/auth-admin-generatelink)、[工作階段](https://supabase.com/docs/guides/auth/sessions)和 [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security)。
+
+## 表演游戏验收
+
+- 「请开始你的表演」提供单人开演、同一设备轮流对戏，以及固定成员用专用链接进入的异步对戏。四款游戏各有三个回合，重新挑战会保留原卡片并另存版本。
+- 单人草稿和作品保存在当前浏览器，录音保存在 IndexedDB。通过「分享给另一半」主动提交后，作品才会出现在双方的「双人作品与邀请」。远程对戏按需同步已提交的回合。
+- 单人和双人使用同一套内置卡片。固定成员还能使用管理员加到共享卡库的卡片。管理员在表演页下载 Excel 模板，填写游戏、卡片类型和卡片内容后预览导入。
+- 隔离数据库需包含 `20261206071846_stage_games.sql`。新表保存共享卡片及双方可见的对戏与主动分享作品。内置卡片、计时和救场提示采用规则，无评分接口。
