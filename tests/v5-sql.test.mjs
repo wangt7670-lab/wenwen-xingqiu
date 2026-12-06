@@ -41,6 +41,7 @@ test('V5 migration, fixed membership, private snapshots, series, imports, archiv
   await db.exec(await migration('migrations/20261206010000_v5_quiz.sql'));
   await db.exec(await migration('migrations/20261206062039_quiz_catalog_review.sql'));
   await db.exec(await migration('migrations/20261206063450_quiz_atomic_draw.sql'));
+  await db.exec(await migration('migrations/20261206063947_quiz_series_pause.sql'));
   assert.deepEqual((await db.query('select * from public.quiz_rooms')).rows,legacyBefore);
   assert.equal((await db.query('select title from public.quiz_documents')).rows[0].title,'仍保留的文件');
   assert.equal((await db.query("select public from storage.buckets where id='wenwen-documents-v4'")).rows[0].public,false);
@@ -113,6 +114,15 @@ test('V5 migration, fixed membership, private snapshots, series, imports, archiv
     assert.equal((await board(member)).draft,null);
     assert.deepEqual((await board(member,'thread',first)).threads,[]);
     await assert.rejects(act(member,'draw'),failure('PT409'));
+    const interlude = [row('等待時可玩的題','先玩一般題',{status:'published'})];
+    const interludePreview = await load(interlude);
+    await load(interlude,true,'skip',interludePreview.revision);
+    assert.equal((await board(member)).series_waiting,false);
+    const standalone = await act(member,'draw');
+    assert.equal((await board(member)).draft.snapshot.question,'等待時可玩的題');
+    await act(member,'discard',{thread_id:standalone});
+    assert.equal((await board(member)).series_waiting,true);
+    await db.exec("update public.quiz_v5_catalog set status='disabled' where question='等待時可玩的題'");
     await act(admin,'send',{thread_id:first});
     assert.equal((await board(admin,'thread',first)).threads[0].snapshot.answer,undefined);
     const before = await board(member,'home');

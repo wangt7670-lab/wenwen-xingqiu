@@ -58,7 +58,7 @@ GitHub 上的 [既有 V5 原型 PR](https://github.com/wangt7670-lab/wenwen-xing
 ## P0 部署與操作
 
 1. 本機用 Node.js 22.13 或以上執行 `npm ci`、`npm test`、`npm run build`。需要驗收雙人同步時，讓 Netlify Dev 連接本機或專用驗收 Supabase，使用 `.env.example` 所列變數。
-2. 新的隔離驗收庫先套用 `supabase/schema.sql`，再按檔名順序執行 migrations。考考你使用 `quiz_v5_*` 表與 RPC，由 `20261206010000_v5_quiz.sql`、`20261206062039_quiz_catalog_review.sql` 和 `20261206063450_quiz_atomic_draw.sql` 依序建立。先前的預覽原型採用 `v5_*` 表，遷移會複製相容的成員、題庫、問答、留言及收藏。原型的表及表演資料保留，缺號的系列後續題會在管理頁待審。
+2. 新的隔離驗收庫先套用 `supabase/schema.sql`，再按檔名順序執行 migrations。考考你使用 `quiz_v5_*` 表與 RPC。先前的預覽原型採用 `v5_*` 表，遷移會複製相容的成員、題庫、問答、留言及收藏。原型的表及表演資料保留，缺號的系列後續題會在管理頁待審。連環題等待作答期間可繼續抽一般題。
 3. 在驗收庫的 Supabase Authentication 停用公開註冊，管理員確認兩個預先配置的 Auth 成員。後端在驗收庫 SQL Editor 設定兩個已核對的 Auth UUID，slot 1 擁有管理權限。
 
    ```sql
