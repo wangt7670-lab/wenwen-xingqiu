@@ -1,3 +1,12 @@
+body.v5-page {
+  font-family:"Microsoft YaHei","微软雅黑","PingFang SC","Noto Sans CJK SC","Noto Sans SC",system-ui,sans-serif;
+  font-size:1rem;
+  line-height:1.6;
+}
+
+/* V5 uses regular weight even where the shared stylesheet emphasizes controls and headings. */
+:where(.v5-page, .v5-page *) { font-weight:400 !important; }
+
 #v5-status { background:#fff5dc; border-radius:14px; color:#624925; padding:12px; white-space:pre-wrap; }
 [hidden] { display:none !important; }
 .v5-brand { color:inherit; text-decoration:none; }
@@ -11,24 +20,44 @@
 .v5-connection { background:#f4efff; color:#4d3d83; border-radius:14px; padding:12px; margin-bottom:12px; }
 .v5-connection p { margin:0; }
 .v5-connection button { margin-top:8px; }
-#v5-search { align-items:center; margin:12px 0; }
-#v5-search .field { margin:0; }
+#v5-search {
+  display:grid;
+  grid-template-columns:minmax(0,20rem) auto;
+  justify-content:start;
+  gap:6px 8px;
+  margin:16px 0 12px;
+}
+#v5-search label { grid-column:1 / -1; }
+#v5-search input {
+  min-width:0;
+  padding:8px 12px;
+  border:1px solid #dfdce7;
+  background:#fcfbff;
+  border-radius:12px;
+}
 #v5-app .link-button { min-height:44px; white-space:normal; }
 #v5-module .section-heading { margin-top:12px; }
 #v5-compose,#v5-admin { min-height:0; }
 .v5-quiz-stats { display:flex; flex-wrap:wrap; gap:12px 30px; margin:0 0 16px; }
 .v5-quiz-stats dt { font-size:.9rem; color:#655f72; }
-.v5-quiz-stats dd { margin:2px 0 0; font-size:1.25rem; font-weight:800; }
+.v5-quiz-stats dd { margin:2px 0 0; font-size:1.25rem; }
 .v5-draw { min-height:44px; margin-right:8px; }
 .v5-import-row { border:1px solid var(--line); padding:10px; border-radius:10px; margin:8px 0; }
 .v5-import-row p { margin:5px 0; overflow-wrap:anywhere; }
 .v5-threads { display:grid; gap:12px; }
 .v5-thread,.v5-version { background:#fff; border:1px solid #ece9ed; border-radius:18px; padding:16px; overflow-wrap:anywhere; }
-.v5-thread summary { cursor:pointer; font-weight:400; }
-.v5-thread summary .v5-muted { font-size:.86rem; }
-.v5-question, #v5-app .v5-question { font-family:inherit; font-size:1rem; font-weight:400; line-height:1.65; letter-spacing:normal; }
+.v5-thread summary { cursor:pointer; }
+#v5-app .v5-question, .v5-thread .v5-text, .v5-thread .field textarea {
+  font-size:1rem;
+  line-height:1.6;
+  letter-spacing:normal;
+}
+.v5-meta { font-size:.875rem; }
 .v5-admin-entry { margin:12px 0; }
 .v5-version { margin-block:12px; background:#faf7ff; }
+.v5-answer { margin-block:12px; }
+.v5-answer dt { margin-bottom:4px; color:#655f72; }
+.v5-answer dd { margin:0; }
 .v5-text { white-space:pre-wrap; }
 .v5-scroll { overflow:auto; max-height:28rem; }
 .v5-table { width:100%; border-collapse:collapse; }

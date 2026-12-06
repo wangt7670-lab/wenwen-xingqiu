@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./v5.css">
 </head>
-<body>
+<body class="v5-page">
   <div class="app">
     <header class="topbar">
       <a class="identity v5-brand" href="./"><span class="brand-logo" aria-hidden="true"><span class="orbit-star">✦</span><span class="orb-core"></span></span><strong>问问星球</strong></a>
@@ -52,9 +52,10 @@
             <button class="button subtle" id="v5-admin-toggle" type="button" aria-controls="v5-admin" aria-expanded="false">管理题库</button>
           </div>
           <section id="v5-admin" class="feature-card" aria-label="题库管理" hidden></section>
-          <form id="v5-search" class="v5-tools" hidden>
-            <label class="field">搜寻问答<input type="search" name="search" maxlength="100"></label>
-            <button type="submit" class="button subtle">搜寻</button>
+          <form id="v5-search" hidden>
+            <label for="v5-search-input">搜索问答</label>
+            <input id="v5-search-input" type="search" name="search" maxlength="100">
+            <button type="submit" class="button subtle">搜索</button>
           </form>
           <div id="v5-thread-list" class="v5-threads"></div>
           <div id="v5-pagination" class="planet-actions"></div>

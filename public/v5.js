@@ -59,7 +59,7 @@ function showHome() {
   $('#v5-unread').textContent = `${unread} 项未读`;
   $('#v5-inbox').innerHTML = threads.length ? `<ul>${threads.map(thread => `<li>
     <button type="button" class="link-button v5-question" data-open-thread="${html(thread.id)}">${html(thread.snapshot.question)}</button>
-    <span class="v5-muted">${pending(thread) ? '待回答' : '有新回复'}</span></li>`).join('')}</ul>`
+    <span class="v5-meta v5-muted">${pending(thread) ? '待回答' : '有新回复'}</span></li>`).join('')}</ul>`
     : '<p>暂时没有待处理的内容。</p>';
 }
 
@@ -93,8 +93,8 @@ function detail(thread) {
   const local = !state.session;
   const open = state.screen === 'thread' || expanded.has(id);
   const afterAnswer = status === 'answered' ? `
-    <div class="v5-version"><strong>${local ? '回答' : `${person(thread.recipient)}的回答`}</strong><p class="v5-text">${html(response)}</p></div>
-    ${snapshot.answer ? `<p class="v5-text"><strong>参考答案</strong><br>${html(snapshot.answer)}</p>` : ''}
+    <dl class="v5-answer v5-version"><dt>${local ? '回答' : `${person(thread.recipient)}的回答`}</dt><dd class="v5-text">${html(response)}</dd></dl>
+    ${snapshot.answer ? `<dl class="v5-answer"><dt>参考答案</dt><dd class="v5-text">${html(snapshot.answer)}</dd></dl>` : ''}
     ${snapshot.explanation ? `<p class="v5-text">${html(snapshot.explanation)}</p>` : ''}
     <div class="v5-tools">
       <button type="button" class="button subtle" data-action="favorite" data-thread="${html(id)}" aria-pressed="${favorite}">${favorite ? '取消收藏' : '收藏神回答'}</button>
@@ -103,18 +103,18 @@ function detail(thread) {
     ${state.followup === id ? `<form class="v5-version" data-task="custom" data-parent="${html(id)}" data-draft="follow-${html(id)}">
       ${field('question','想反问的题目',500,true)}${field('answer','参考答案（选填）',3000)}
       <button class="button primary">送出反问</button></form>` : ''}
-    ${messages.map(message => `<p class="v5-text"><b>${person(message.author)}</b><br>${html(message.body)}</p>`).join('')}
+    ${messages.map(message => `<dl class="v5-answer"><dt>${person(message.author)}</dt><dd class="v5-text">${html(message.body)}</dd></dl>`).join('')}
     <form data-task="comment" data-thread="${html(id)}" data-draft="comment-${html(id)}">
-      ${field('text','留言',3000,true)}<button class="button subtle">${local ? '储存留言' : '留言给 TA'}</button>
+      ${field('text','留言',3000,true)}<button class="button subtle">${local ? '保存留言' : '留言给 TA'}</button>
     </form>` : '';
   const waiting = pending(thread)
     ? `<form data-task="answer" data-thread="${html(id)}" data-draft="answer-${html(id)}">
        ${field('text','你的答案',6000,true)}<button class="button primary">提交并揭晓</button></form>`
     : '<p>已寄出，等候 TA 作答。</p>';
   return `<details class="v5-thread" data-thread-card="${html(id)}" ${open ? 'open' : ''}>
-    <summary><span class="v5-question">${html(snapshot.question)}</span>${pending(thread) ? ' <span class="v5-muted">· 待回答</span>' : ''}</summary>
-    <p class="v5-muted">${local ? '' : `${person(thread.sender)} → ${person(thread.recipient)} · `}${html(date(thread.sent_at))}</p>
-    ${snapshot.series_id ? `<p>${html(snapshot.series_id)} · 第 ${html(snapshot.sequence)} 题</p>` : ''}
+    <summary><span class="v5-question">${html(snapshot.question)}</span>${pending(thread) ? ' <span class="v5-meta v5-muted">· 待回答</span>' : ''}</summary>
+    <p class="v5-meta v5-muted">${local ? '' : `${person(thread.sender)} → ${person(thread.recipient)} · `}${html(date(thread.sent_at))}</p>
+    ${snapshot.series_id ? `<p class="v5-meta">${html(snapshot.series_id)} · 第 ${html(snapshot.sequence)} 题</p>` : ''}
     ${thread.parent_id ? `<button type="button" class="link-button" data-open-thread="${html(thread.parent_id)}">查看原问题</button>` : ''}
     ${unread ? `<button type="button" class="link-button" data-action="read" data-thread="${html(id)}">标为已读</button>` : ''}
     ${afterAnswer || waiting}</details>`;
@@ -151,8 +151,8 @@ function render() {
   }
   const list = state.screen === 'archive'
     ? state.board.archive.map(item => `<article class="v5-thread"><h2 class="v5-question">${html(item.question)}</h2>
-      <p class="v5-muted">${html(date(item.created_at))}</p><p class="v5-text">${html(item.response)}</p>
-      <p class="v5-text"><b>当时的参考答案</b><br>${html(item.answer)}</p>
+      <p class="v5-meta v5-muted">${html(date(item.created_at))}</p><p class="v5-text">${html(item.response)}</p>
+      <dl class="v5-answer"><dt>当时的参考答案</dt><dd class="v5-text">${html(item.answer)}</dd></dl>
       <p class="v5-text">${html(item.explanation)}</p></article>`)
     : state.board.threads.map(detail);
   $('#v5-thread-list').innerHTML = list.length ? list.join('') : '<p>暂时没有纪录。</p>';
