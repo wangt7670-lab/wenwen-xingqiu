@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { handleV5 } from './v5-api.mjs';
 import { ApiError, fail, readBody, str, UUID } from './http.mjs';
 import { builtInDrafts, TOPICS, validOptions } from './rules.mjs';
 import { getRoomQuestions, handleLibrary } from './library.mjs';
@@ -184,6 +185,7 @@ async function generateForRoom(request) {
 export async function handleApi(request) {
   const url=new URL(request.url),p=url.pathname,method=request.method.toUpperCase();
   try {
+    if (p.startsWith('/api/v5/')) return await handleV5(request, p);
     if(method==='GET'&&p==='/api/health') {
       const deploymentContext=backendConfig().name;
       if(!ready())return json({ok:true,onlineReady:false,deploymentContext,...generatorFlags(),message:'尚未設定此環境的 Supabase 連線'});
