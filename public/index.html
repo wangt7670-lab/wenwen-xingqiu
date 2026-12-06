@@ -15,6 +15,10 @@
     </header>
     <main>
       <p id="v5-status" role="status" hidden></p>
+      <div class="v5-connection" id="v5-connection" hidden>
+        <p id="v5-connection-message" role="status"></p>
+        <button type="button" class="button subtle" id="v5-retry" hidden>重新連線</button>
+      </div>
       <section class="feature-card v5-login" id="v5-login">
         <h1>登入你的問問星球</h1>
         <form id="request-otp">
@@ -32,13 +36,6 @@
             <h2>待處理信箱</h2><span id="v5-unread" class="round-tag"></span>
             <div id="v5-inbox"></div>
           </section>
-          <section class="hero">
-          <div class="hero-copy">
-            <h1>距離很遠，<br><em>好奇心</em>卻可以很近。</h1>
-            <p id="v5-greeting"></p>
-          </div>
-          <div class="hero-art" aria-hidden="true"><div class="dotted-orbit"></div><div class="planet-1"><div class="planet-face"><i></i><i></i><span></span></div></div><div class="planet-2"><div class="planet-face"><i></i><i></i><span></span></div></div><div class="float-heart">♥</div></div>
-          </section>
           <nav class="v5-overview" aria-label="主要模組">
             <button type="button" class="category-card" data-screen="quiz"><span class="cat-icon" aria-hidden="true">💌</span><b>考考你</b><small>隨機題庫、自己出題</small></button>
             <button type="button" class="category-card" data-screen="performance"><span class="cat-icon" aria-hidden="true">🎙</span><b>請開始你的表演</b><small>故事、幽默、演講</small></button>
@@ -47,6 +44,13 @@
             <button type="button" class="button subtle" data-screen="favorites">我們的收藏庫</button>
             <button type="button" class="button subtle" data-screen="archive">V4 歷史問答</button>
           </nav>
+          <section class="hero v5-hero">
+            <div class="hero-copy">
+              <h1>距離很遠，<br><em>好奇心</em>卻可以很近。</h1>
+              <p id="v5-greeting"></p>
+            </div>
+            <div class="hero-art" aria-hidden="true"><div class="dotted-orbit"></div><div class="planet-1"><div class="planet-face"><i></i><i></i><span></span></div></div><div class="planet-2"><div class="planet-face"><i></i><i></i><span></span></div></div><div class="float-heart">♥</div></div>
+          </section>
         </div>
         <section id="v5-module" hidden>
           <button class="link-button" type="button" data-screen="home">← 首頁</button>

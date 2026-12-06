@@ -17,6 +17,12 @@ function notice(message = '') {
   status.hidden = !message;
 }
 
+function connection(message = '', retry = false) {
+  $('#v5-connection').hidden = !message;
+  $('#v5-connection-message').textContent = message;
+  $('#v5-retry').hidden = !retry;
+}
+
 async function call(path, {json, body, headers = {}, blob = false} = {}) {
   const post = json !== undefined || body !== undefined;
   const response = await fetch(`/api/v5${path}`, {
@@ -113,6 +119,7 @@ function render() {
   }
   $('#v5-module-title').textContent = state.screen === 'performance' ? '請開始你的表演' : titles[state.screen];
   $('#v5-admin-toggle').hidden = state.screen !== 'quiz' || state.board.role !== 'admin';
+  if (state.board.role !== 'admin') closeAdmin();
   $('#v5-compose').hidden = !['performance','quiz'].includes(state.screen);
   $('#v5-search').hidden = state.screen !== 'quiz';
   $('#v5-compose').innerHTML = state.screen === 'quiz' ? renderCompose() :
@@ -139,15 +146,11 @@ function render() {
 }
 
 async function refresh(background = false) {
-  if (!state.session || (background && (document.hidden || state.foreground))) return;
-  if (state.screen === 'performance') {
-    render();
-    return;
-  }
+  if (!state.session || (background && (document.hidden || state.refreshing))) return;
   const request = ++state.request;
   const {generation, screen} = state;
-  if (!background) state.foreground = request;
-  const query = new URLSearchParams({mode:screen});
+  state.refreshing = request;
+  const query = new URLSearchParams({mode:screen === 'performance' ? 'home' : screen});
   if (state.before) {
     query.set('before',state.before.sent_at);
     query.set('beforeId',state.before.id);
@@ -157,20 +160,41 @@ async function refresh(background = false) {
   try {
     const board = await call(`/board?${query}`);
     if (generation !== state.generation || request !== state.request || screen !== state.screen) return;
+    connection();
     if (background && JSON.stringify(board) === JSON.stringify(state.board)) return;
     // Avoid replacing the active control mid-typing. The next poll can redraw it.
     if (background && document.activeElement?.closest('form[data-draft]')) return;
     state.board = board;
     render();
+    if ($('#v5-app').hidden) {
+      $('#v5-login').hidden = true;
+      $('#v5-app').hidden = false;
+      $('#request-otp').reset();
+      $('#verify-otp').reset();
+      $('#verify-otp').hidden = true;
+      notice();
+    }
+  } catch (error) {
+    if (generation !== state.generation || request !== state.request) return;
+    if (error.status === 401 || error.status === 403) {
+      hidePrivateContent();
+      connection(error.status === 401 ? '登入已過期，請登出後重新登入。' : error.message);
+    } else {
+      connection('暫時無法更新資料，請檢查網絡後重試。',true);
+    }
   } finally {
-    if (state.foreground === request) state.foreground = null;
+    if (state.refreshing === request) state.refreshing = null;
   }
 }
 
-async function navigate(screen, thread = null) {
+function closeAdmin() {
   $('#v5-admin-toggle').setAttribute('aria-expanded','false');
   $('#v5-admin').replaceChildren();
   $('#v5-admin').hidden = true;
+}
+
+async function navigate(screen, thread = null) {
+  closeAdmin();
   Object.assign(state,{screen, before:null, thread, search:'', followup:null, request:state.request+1});
   $('#v5-search input').value = '';
   await refresh();
@@ -178,10 +202,12 @@ async function navigate(screen, thread = null) {
 }
 
 async function mutate(action, args, form = null) {
+  const {generation} = state;
   const key = JSON.stringify([action,args]);
   const requestId = retries.get(key) ?? crypto.randomUUID();
   retries.set(key,requestId);
   const thread = await call('/interact',{json:{action,args,requestId}});
+  if (generation !== state.generation) return;
   retries.delete(key);
   if (form) draftValues.delete(form.dataset.draft);
   if (thread) expanded.add(thread);
@@ -258,37 +284,33 @@ $('#v5-app').addEventListener('click', event => {
   });
 });
 
-function resetPrivateUi() {
-  Object.assign(state,{board:null, screen:'home', before:null, thread:null, search:'', followup:null});
-  draftValues.clear();
-  expanded.clear();
-  retries.clear();
-  for (const selector of ['#v5-inbox','#v5-compose','#v5-thread-list','#v5-admin']) $(selector).replaceChildren();
+function hidePrivateContent() {
+  state.board = null;
+  for (const selector of ['#v5-inbox','#v5-compose','#v5-thread-list']) $(selector).replaceChildren();
+  for (const selector of ['#v5-unread','#v5-greeting','#v5-module-title','#v5-pagination']) $(selector).textContent = '';
   $('#v5-app').hidden = true;
-  $('#v5-admin').hidden = true;
-  $('#v5-admin-toggle').setAttribute('aria-expanded','false');
-  $('#v5-login').hidden = false;
+  closeAdmin();
 }
 
 async function sessionChanged(session) {
   const sameUser = state.session?.user.id === session?.user.id;
   state.session = session;
   $('#sign-out').hidden = !session;
-  if (sameUser && state.board) return;
-  const generation = ++state.generation;
-  resetPrivateUi();
-  if (!session) return;
-  try {
-    await refresh();
-    if (generation !== state.generation || !state.board) return;
-    $('#v5-login').hidden = true;
-    $('#v5-app').hidden = false;
-    $('#request-otp').reset();
-    $('#verify-otp').reset();
-    $('#verify-otp').hidden = true;
+  if (!sameUser) {
+    state.generation++;
+    Object.assign(state,{screen:'home', before:null, thread:null, search:'', followup:null, refreshing:null});
+    draftValues.clear();
+    expanded.clear();
+    retries.clear();
+    hidePrivateContent();
+  }
+  $('#v5-login').hidden = Boolean(session);
+  if (!session) {
+    connection();
+  } else if (!state.board && !state.refreshing) {
     notice();
-  } catch (error) {
-    if (generation === state.generation) notice(error.message);
+    connection('正在連線…');
+    await refresh();
   }
 }
 
@@ -327,11 +349,11 @@ async function boot() {
     await sessionChanged(null);
     notice('已登出。');
   });
-  const poll = () => refresh(true).catch(error => {
-    if (error.status === 401 && state.session) notice('登入已過期，請登出後重新登入。');
-  });
+  $('#v5-retry').onclick = () => run($('#v5-retry'),() => refresh());
+  const poll = () => refresh(true);
   setInterval(poll,15000);
   document.addEventListener('visibilitychange',poll);
+  window.addEventListener('online',poll);
 }
 
 boot().catch(error => notice(error.message));
