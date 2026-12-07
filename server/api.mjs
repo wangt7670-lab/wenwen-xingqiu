@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { handleV5, v5SystemText } from './v5-api.mjs';
 import { ApiError, fail, readBody, str, UUID } from './http.mjs';
 import { builtInDrafts, TOPICS, validOptions } from './rules.mjs';
 import { getRoomQuestions, handleLibrary } from './library.mjs';
@@ -184,6 +185,7 @@ async function generateForRoom(request) {
 export async function handleApi(request) {
   const url=new URL(request.url),p=url.pathname,method=request.method.toUpperCase();
   try {
+    if (p.startsWith('/api/v5/')) return await handleV5(request, p);
     if(method==='GET'&&p==='/api/health') {
       const deploymentContext=backendConfig().name;
       if(!ready())return json({ok:true,onlineReady:false,deploymentContext,...generatorFlags(),message:'尚未設定此環境的 Supabase 連線'});
@@ -282,7 +284,8 @@ export async function handleApi(request) {
   } catch(e) {
     const code=e instanceof ApiError ? e.status : 500;
     if(code===500)console.error('[問問星球 API]',method,e?.name||'Error');
-    return json({error:code===500?'伺服器出現問題，請稍後再試':e.message},code);
+    const error = code===500?'伺服器出現問題，請稍後再試':e.message;
+    return json({error:p.startsWith('/api/v5/') ? v5SystemText(error) : error},code);
   }
 }
 

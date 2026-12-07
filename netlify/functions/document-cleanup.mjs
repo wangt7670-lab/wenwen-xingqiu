@@ -5,7 +5,8 @@ import { duringDeployment } from '../../server/deployment.mjs';
 export const config = { schedule: '0 * * * *' };
 
 export default async (_request, context) => {
-  if (context?.deploy?.context !== 'production' || context.deploy.published !== true) {
+  if (process.env.ENABLE_V4_DOCUMENT_CLEANUP !== 'true' ||
+      context?.deploy?.context !== 'production' || context.deploy.published !== true) {
     return Response.json({ skipped: true });
   }
   try {
